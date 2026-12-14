@@ -37,7 +37,9 @@ async function checkAuth() {
         clearTimeout(timeoutId);
 
         if (!response) {
-            console.error(`HTTP error! status: ${response.status}`);
+            updateAuthStatus('not-authenticated', 'Unauthorized', 0);
+            isLoggedIn = false;
+            return;
         }
 
         const data = response;
