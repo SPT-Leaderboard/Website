@@ -104,7 +104,7 @@ class FriendManager {
                 body: { profileId: this.currentPlayer.id }
             });
 
-            const status = data === null ? 'cannotAdd' : data.status;
+            const status = data === null ? 'cannotAdd' : (data.status || 'cannotAdd');
 
             // Cache the result
             this._friendStatusCache.set(cacheKey, {
@@ -161,6 +161,13 @@ class FriendManager {
                 <span>Friend Request Pending</span>
             </button>
         `;
+        } else if (status === 'requestReceived') {
+            buttonHtml = `
+            <button class="friend-button accept-request" data-player-id="${this.currentPlayer.id}">
+                <i class="fa-solid fa-user-check"></i>
+                <span>Accept Friend Request</span>
+            </button>
+        `;
         } else if (status === 'canAdd') {
             buttonHtml = `
             <button class="friend-button add" data-player-id="${this.currentPlayer.id}">
@@ -196,6 +203,14 @@ class FriendManager {
             addButton.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this.sendFriendRequest();
+            });
+        }
+
+        const acceptButton = this.buttonContainer.querySelector('.friend-button.accept-request');
+        if (acceptButton) {
+            acceptButton.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.acceptFriendRequest();
             });
         }
 
@@ -240,10 +255,11 @@ class FriendManager {
                     'Cache-Control': 'no-cache',
                     'Accept': 'application/json'
                 },
-                body: { profileId: this.currentPlayer.id }
+                body: { targetProfileId: this.currentPlayer.id }
             });
 
             if (data && data.success) {
+                this._friendStatusCache.delete(this.currentPlayer.id);
                 button.classList.remove('loading');
                 button.classList.add('success');
                 button.innerHTML = '<i class="fa-solid fa-check"></i> Request Sent!';
@@ -252,25 +268,102 @@ class FriendManager {
                     this.handleFriendButton();
                 }, 2000);
             } else {
-                throw new Error(data?.message || 'Request failed');
+                throw new Error(this.getFriendErrorMessage(data));
             }
 
         } catch (error) {
             console.error('Error sending friend request:', error);
+            showToast(error.message || 'Failed to send friend request', 'error');
+            await this.handleFriendButton();
+        }
+    }
+
+    async acceptFriendRequest() {
+        const button = this.buttonContainer.querySelector('.friend-button.accept-request');
+        if (button) {
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Accepting...';
+        }
+
+        try {
+            const data = await apiFetch('/api/network/functions/community/accept_friend.php', {
+                method: 'POST',
+                cacheBust: false,
+                showErrorToast: false,
+                timeout: 10000,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                },
+                body: { requestId: this.currentPlayer.id }
+            });
+
+            if (data && data.success) {
+                this._friendStatusCache.delete(this.currentPlayer.id);
+                showToast('Friend added', 'success');
+                await this.handleFriendButton();
+                await this.renderFriendList();
+            } else {
+                throw new Error(this.getFriendErrorMessage(data));
+            }
+        } catch (error) {
+            console.error('Error accepting friend request:', error);
+            showToast(error.message || 'Failed to accept friend request', 'error');
             await this.handleFriendButton();
         }
     }
 
     async removeFriend() {
+        const button = this.buttonContainer.querySelector('.friend-button.unfriend');
+        const dropdown = this.buttonContainer.querySelector('.friend-dropdown');
+
+        if (dropdown) dropdown.classList.remove('show');
+        if (button) {
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Removing...';
+        }
+
         try {
-            // TODO
-            await new Promise(resolve => setTimeout(resolve, 1000));
+            const data = await apiFetch('/api/network/functions/community/remove_friend.php', {
+                method: 'POST',
+                cacheBust: false,
+                showErrorToast: false,
+                timeout: 10000,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                },
+                body: { friendId: this.currentPlayer.id }
+            });
 
-            await this.handleFriendButton();
-
+            if (data && data.success) {
+                this._friendStatusCache.delete(this.currentPlayer.id);
+                showToast('Friend removed', 'success');
+                await this.handleFriendButton();
+                await this.renderFriendList();
+            } else {
+                throw new Error(this.getFriendErrorMessage(data));
+            }
         } catch (error) {
             console.error('Error removing friend:', error);
+            showToast(error.message || 'Failed to remove friend', 'error');
+            await this.handleFriendButton();
         }
+    }
+
+    getFriendErrorMessage(data) {
+        const messages = {
+            already_friends: 'You are already friends with this player',
+            request_already_sent: 'You already sent a request to this player',
+            cannot_add_self: 'You cannot add yourself as a friend',
+            cannot_add: 'This player cannot receive your request',
+            user_not_found: 'Player not found',
+            invalid_profile: 'Enter a valid Profile ID',
+            request_not_found: 'Request not found'
+        };
+
+        const code = data?.error || '';
+        return messages[code] || code || data?.message || 'Request failed';
     }
 
     /**
