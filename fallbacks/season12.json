@@ -1774,12 +1774,6 @@
           "unlucky_streak"
         ],
         "counters": []
-      },
-      "teamTag": "TWTYR",
-      "teamJoinDate": 1790130723,
-      "teamVault": {
-        "profitGained": 1478837,
-        "kills": 7
       }
     },
     {
@@ -4157,12 +4151,6 @@
         ],
         "counters": []
       },
-      "teamTag": "PGP",
-      "teamJoinDate": 1789976038,
-      "teamVault": {
-        "profitGained": 1587344,
-        "kills": 26
-      },
       "networkRaids": 9,
       "isPremium": false,
       "premiumUntil": 0,
@@ -5495,12 +5483,6 @@
           "the_dark_side"
         ],
         "counters": []
-      },
-      "teamTag": "SPTLB",
-      "teamJoinDate": 1789978174,
-      "teamVault": {
-        "profitGained": 3707608,
-        "kills": 73
       },
       "networkRaids": 1130,
       "isPremium": true,
@@ -9577,12 +9559,6 @@
       "agressorName": "",
       "lastRaidMap": "Customs",
       "hasWinterTheme": false,
-      "teamTag": "PICA",
-      "teamJoinDate": 1789988394,
-      "teamVault": {
-        "profitGained": 15359082,
-        "kills": 21
-      },
       "networkRaids": 698,
       "isPremium": true,
       "premiumUntil": 1790593701,
@@ -13860,12 +13836,6 @@
         ],
         "counters": []
       },
-      "teamTag": "DARKHZ",
-      "teamJoinDate": 1789999727,
-      "teamVault": {
-        "profitGained": 16067415,
-        "kills": 50
-      },
       "networkRaids": 47,
       "isPremium": false,
       "premiumUntil": 0,
@@ -16704,13 +16674,7 @@
       "firstSeen": 1770679649,
       "lcPointsEarned": 100,
       "scavProfitGain": 0,
-      "scavPlayTime": 234,
-      "teamTag": "SPTLB",
-      "teamJoinDate": 1790707869,
-      "teamVault": {
-        "profitGained": 23294491,
-        "kills": 52
-      }
+      "scavPlayTime": 234
     },
     {
       "id": "6ab130e94bc2e237dc35e3b7",
@@ -20204,12 +20168,6 @@
       "premiumUntil": 0,
       "firstSeen": 1790006830,
       "lcPointsEarned": 98,
-      "teamTag": "OWO",
-      "teamJoinDate": 1790448129,
-      "teamVault": {
-        "profitGained": 16013182,
-        "kills": 36
-      },
       "stattrack_weapons": {
         "1777e858df5f6f16e6303c2b946a3c2af813818cb1ff32aebbaafca819687299": {
           "<color=#FFFFFF>★ M1A</color>": {
@@ -21832,12 +21790,6 @@
           "busy_hands"
         ],
         "counters": []
-      },
-      "teamTag": "SPTLB",
-      "teamJoinDate": 1790700867,
-      "teamVault": {
-        "profitGained": 7357245,
-        "kills": 58
       },
       "networkRaids": 164,
       "isPremium": true,
@@ -24672,12 +24624,6 @@
       "agressorName": "Karakurt",
       "lastRaidMap": "Reserve",
       "hasWinterTheme": false,
-      "teamTag": "KTCHN",
-      "teamJoinDate": 1790016942,
-      "teamVault": {
-        "profitGained": -958191,
-        "kills": 18
-      },
       "networkRaids": 121,
       "isPremium": false,
       "premiumUntil": 0,
@@ -33155,12 +33101,6 @@
         ],
         "counters": []
       },
-      "teamTag": "TARKVN",
-      "teamJoinDate": 1790056599,
-      "teamVault": {
-        "profitGained": 33002767,
-        "kills": 93
-      },
       "scavProfitGain": 1255372,
       "scavPlayTime": 5997,
       "stattrack_weapons": {
@@ -36424,12 +36364,6 @@
           "the_dark_side"
         ],
         "counters": []
-      },
-      "teamTag": "SPTLB",
-      "teamJoinDate": 1790079382,
-      "teamVault": {
-        "profitGained": -1338116,
-        "kills": 16
       },
       "networkRaids": 1087,
       "isPremium": true,
@@ -41490,12 +41424,6 @@
           "the_dark_side"
         ],
         "counters": []
-      },
-      "teamTag": "SOSY",
-      "teamJoinDate": 1790153756,
-      "teamVault": {
-        "profitGained": 24554491,
-        "kills": 37
       },
       "networkRaids": 21,
       "isPremium": false,
@@ -47736,12 +47664,6 @@
           "unlucky_streak"
         ],
         "counters": []
-      },
-      "teamTag": "TWTYR",
-      "teamJoinDate": 1790204979,
-      "teamVault": {
-        "profitGained": 28489098,
-        "kills": 82
       },
       "networkRaids": 109,
       "isPremium": false,
@@ -53995,13 +53917,7 @@
       "isPremium": true,
       "premiumUntil": 1791299707,
       "firstSeen": 1770126801,
-      "lcPointsEarned": 128,
-      "teamTag": "SPTLB",
-      "teamJoinDate": 1790695848,
-      "teamVault": {
-        "profitGained": 15810188,
-        "kills": 49
-      }
+      "lcPointsEarned": 128
     },
     {
       "id": "6ab33d62d78bec1960cd57a0",
@@ -57383,12 +57299,6 @@
             "originalId": "5a7828548dc32e5a9c28b516"
           }
         }
-      },
-      "teamTag": "CHIKOI",
-      "teamJoinDate": 1790639053,
-      "teamVault": {
-        "profitGained": 3443862,
-        "kills": 125
       }
     },
     {
@@ -59513,12 +59423,6 @@
         ],
         "counters": []
       },
-      "teamTag": "SQB",
-      "teamJoinDate": 1790292353,
-      "teamVault": {
-        "profitGained": 0,
-        "kills": 0
-      },
       "networkRaids": 656,
       "isPremium": false,
       "premiumUntil": 1769172649,
@@ -59973,12 +59877,6 @@
           "busy_hands"
         ],
         "counters": []
-      },
-      "teamTag": "SCUM",
-      "teamJoinDate": 1790387246,
-      "teamVault": {
-        "profitGained": 41376537,
-        "kills": 84
       },
       "networkRaids": 50,
       "isPremium": false,
@@ -62532,12 +62430,6 @@
           "busy_hands"
         ],
         "counters": []
-      },
-      "teamTag": "SCUM",
-      "teamJoinDate": 1790383387,
-      "teamVault": {
-        "profitGained": 123071391,
-        "kills": 131
       },
       "networkRaids": 41,
       "isPremium": true,
@@ -67482,12 +67374,6 @@
         ],
         "counters": []
       },
-      "teamTag": "SCUM",
-      "teamJoinDate": 1790464255,
-      "teamVault": {
-        "profitGained": 8030395,
-        "kills": 0
-      },
       "networkRaids": 20,
       "isPremium": false,
       "premiumUntil": 0,
@@ -70703,13 +70589,7 @@
         "counters": []
       },
       "scavProfitGain": 1060338,
-      "scavPlayTime": 2224,
-      "teamTag": "CDC",
-      "teamJoinDate": 1790730553,
-      "teamVault": {
-        "profitGained": 7723006,
-        "kills": 31
-      }
+      "scavPlayTime": 2224
     },
     {
       "id": "6a84d4564d3ac351f0708955",
@@ -73164,12 +73044,6 @@
           "less_sell_30"
         ],
         "counters": []
-      },
-      "teamTag": "GAY",
-      "teamJoinDate": 1790600888,
-      "teamVault": {
-        "profitGained": 35231289,
-        "kills": 110
       },
       "networkRaids": 236,
       "isPremium": true,
@@ -78520,12 +78394,6 @@
         ],
         "counters": []
       },
-      "teamTag": "CUBA",
-      "teamJoinDate": 1790700542,
-      "teamVault": {
-        "profitGained": 9785256,
-        "kills": 19
-      },
       "networkRaids": 10,
       "isPremium": false,
       "premiumUntil": 0,
@@ -79958,12 +79826,6 @@
           "busy_hands"
         ],
         "counters": []
-      },
-      "teamTag": "CIS",
-      "teamJoinDate": 1790786358,
-      "teamVault": {
-        "profitGained": 542498,
-        "kills": 5
       },
       "networkRaids": 1,
       "isPremium": false,
@@ -83159,12 +83021,6 @@
           "less_sell_30"
         ],
         "counters": []
-      },
-      "teamTag": "GAY",
-      "teamJoinDate": 1790810981,
-      "teamVault": {
-        "profitGained": -40710,
-        "kills": 3
       },
       "networkRaids": 203,
       "isPremium": false,
@@ -87216,12 +87072,6 @@
           "the_dark_side"
         ],
         "counters": []
-      },
-      "teamTag": "FAZE",
-      "teamJoinDate": 1791074682,
-      "teamVault": {
-        "profitGained": 4267567,
-        "kills": 29
       }
     },
     {
