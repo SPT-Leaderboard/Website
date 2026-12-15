@@ -604,10 +604,13 @@ class CommentsManager {
 
         // State
         this.isLoggedIn = isLoggedIn;
-        this.currentUser = global_user_data || null;
+        this.currentUser = Array.isArray(global_user_data) ? null : (global_user_data || null);
 
         this.permaLink = null;
         this.playerId = null;
+
+        this.likeInFlight = new Set();
+        this.isSubmittingComment = false;
 
         this.apiEndpoints = {
             sendComment: '/api/network/functions/comment/send_comment.php',
@@ -627,7 +630,9 @@ class CommentsManager {
         this.targetPermaLink = permaLink;
         this.targetPlayerId = playerId;
 
-        this.currentUser = window.global_user_data || null;
+        // Re-read auth
+        this.isLoggedIn = typeof isLoggedIn !== 'undefined' ? isLoggedIn : false;
+        this.currentUser = Array.isArray(window.global_user_data) ? null : (window.global_user_data || null);
 
         this.initElements();
         this.initPaginationControls();
@@ -640,7 +645,7 @@ class CommentsManager {
     }
 
     isAuthor(authorId) {
-        if (!this.isLoggedIn || !this.currentUser) return false;
+        if (!this.isLoggedIn || !this.currentUser || !authorId) return false;
 
         return this.currentUser.profileId === authorId;
     }
@@ -650,9 +655,7 @@ class CommentsManager {
 
         if (this.isAuthor(comment.author_id)) return true;
 
-        if (this.currentUser.role > 5) return true;
-
-        return false;
+        return Number(this.currentUser.role) > 5;
     }
 
     getCurrentUserId() {
@@ -673,6 +676,7 @@ class CommentsManager {
         this.elements.pageIndicators = document.getElementById('page-indicators');
         this.elements.paginationControls = document.getElementById('pagination-controls');
         this.elements.commentsCount = document.getElementById('comments-count');
+        this.elements.commentCounter = document.getElementById('comment-counter');
     }
 
     disableCommentForm() {
@@ -693,8 +697,26 @@ class CommentsManager {
         }
 
         if (this.elements.commentInput) {
-            this.elements.commentInput.addEventListener('keypress', (e) => this.handleCommentKeypress(e));
+            this.elements.commentInput.addEventListener('input', () => this.updateCommentCounter());
+            this.elements.commentInput.addEventListener('keydown', (e) => this.handleCommentKeydown(e));
         }
+
+        this.updateCommentCounter();
+    }
+
+    /**
+     * Updates comment counter
+     */
+    updateCommentCounter() {
+        if (!this.elements.commentCounter) return;
+
+        const maxLength = this.elements.commentInput?.maxLength > 0
+            ? this.elements.commentInput.maxLength
+            : 500;
+        const length = this.elements.commentInput?.value.length || 0;
+
+        this.elements.commentCounter.textContent = `${length}/${maxLength}`;
+        this.elements.commentCounter.classList.toggle('limit-reached', length >= maxLength);
     }
 
     // Handle comment submission
@@ -704,7 +726,14 @@ class CommentsManager {
             return;
         }
 
-        if (!this.elements.commentInput || this.elements.commentInput.value.trim() === '') {
+        const text = this.elements.commentInput?.value.trim() || '';
+        if (!text) {
+            this.elements.commentInput?.focus();
+            return;
+        }
+
+        if (text.length < 3) {
+            showToast('Comment must be at least 3 characters', 'error');
             this.elements.commentInput?.focus();
             return;
         }
@@ -712,11 +741,11 @@ class CommentsManager {
         this.submitComment();
     }
 
-    // Handle Enter key in comment input
-    handleCommentKeypress(e) {
+    // Enter to send, Shift+Enter a new line
+    handleCommentKeydown(e) {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
-            this.elements.commentSubmit?.click();
+            this.handleCommentSubmit();
         }
     }
 
@@ -895,6 +924,10 @@ class CommentsManager {
 
     // Show login prompt animation
     showLoginPrompt() {
+        if (typeof showToast === 'function') {
+            showToast('Log in to join the conversation', 'info');
+        }
+
         if (this.elements.commentInput) {
             this.elements.commentInput.style.animation = 'shake 0.5s ease-in-out';
             setTimeout(() => {
@@ -907,35 +940,51 @@ class CommentsManager {
      * Submit the comment to API, add to UI on success
      */
     async submitComment() {
-        const originalText = this.elements.commentSubmit.innerHTML;
+        const input = this.elements.commentInput;
+        const submit = this.elements.commentSubmit;
+        if (!input || !submit || this.isSubmittingComment) return;
+
+        const text = input.value.trim();
+        let succeeded = false;
+        const originalHtml = submit.innerHTML;
+
+        this.isSubmittingComment = true;
+        submit.disabled = true;
+        submit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending...';
 
         try {
-            this.elements.commentSubmit.disabled = true;
-
             const response = await apiFetch(this.apiEndpoints.sendComment, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
+                showErrorToast: true,
                 body: {
-                    comment: this.elements.commentInput.value.trim(),
+                    comment: text,
                     receiverId: this.targetPlayerId,
                     receiverPermaLink: this.targetPermaLink
                 }
             });
 
             if (!response) {
-                showToast(`There was an error sending your comment.`, 'error');
+                // apiFetch already showed error
+                return;
             }
 
-            this.elements.commentInput.value = '';
+            if (!response.id) {
+                showToast('There was an error sending your comment.', 'error');
+                return;
+            }
 
-            // Add comment visually
+            input.value = '';
+            this.updateCommentCounter();
+
             this.addCommentToUI({
                 id: response.id,
                 text: response.text,
                 author: response.author,
                 author_id: response.author_id,
+                permaLink: response.permaLink,
                 avatar: response.avatar,
                 date: response.date,
                 timestamp: response.timestamp,
@@ -944,13 +993,17 @@ class CommentsManager {
                 is_deleted: false
             });
 
-            this.showCommentSuccess();
-
+            succeeded = true;
         } catch (error) {
-            showToast('Error sending comment:', error);
-            this.showCommentError(error.message);
+            console.error('Error sending comment:', error);
         } finally {
-            this.elements.commentSubmit.disabled = false;
+            this.isSubmittingComment = false;
+            submit.disabled = false;
+            submit.innerHTML = originalHtml;
+        }
+
+        if (succeeded) {
+            this.showCommentSuccess();
         }
     }
 
@@ -1047,7 +1100,7 @@ class CommentsManager {
 
             // Get rid of bad comments by ANY means
             this.pagination.allComments = this.pagination.allComments.filter(comment =>
-                comment && comment.timestamp && comment.text
+                comment && comment.timestamp && (comment.text || comment.is_deleted)
             );
 
             this.pagination.totalPages = Math.ceil(this.pagination.allComments.length / this.pagination.commentsPerPage);
@@ -1110,12 +1163,12 @@ class CommentsManager {
             isOnline = window.heartbeatMonitor?.isOnline?.(profileId) || false;
         }
 
-        const isAuthor = this.isAuthor(comment.author_id);
         const canDelete = this.canDeleteComment(comment);
         const isDeleted = comment.is_deleted || false;
         const userProfileId = this.getCurrentUserId();
-        const isLiked = comment.likes && comment.likes.includes(userProfileId);
-        const likeCount = comment.likes ? comment.likes.length : 0;
+        const likes = Array.isArray(comment.likes) ? comment.likes : [];
+        const isLiked = !!userProfileId && likes.includes(userProfileId);
+        const likeCount = likes.length;
 
         const decodedText = this.decodeHtmlEntities(comment.text);
         const pmcSideHtml = hasPlayerData ? window.getPlayerSideImageHTML(playerData) : '';
@@ -1127,17 +1180,24 @@ class CommentsManager {
             </div>
         ` : '';
 
-        let actionButtonsHtml = `
-            <div class="comment-actions">
-                <button class="action-cm-btn like-btn ${isLiked ? 'liked' : ''}" data-comment-id="${comment.id}">
+        let actionButtonsHtml = `<div class="comment-actions">`;
+
+        if (!isDeleted) {
+            actionButtonsHtml += `
+                <button class="action-cm-btn like-btn ${isLiked ? 'liked' : ''}"
+                    data-comment-id="${comment.id}"
+                    title="${isLiked ? 'Unlike' : 'Like'}"
+                    aria-label="${isLiked ? 'Unlike' : 'Like'} comment"
+                    aria-pressed="${isLiked}">
                     <i class="fa-solid fa-heart"></i>
                     <span class="like-count">${likeCount}</span>
                 </button>
-        `;
+            `;
+        }
 
         if (!isReply && !isDeleted) {
             actionButtonsHtml += `
-                <button class="action-cm-btn reply-btn" data-comment-id="${comment.id}" title="Reply">
+                <button class="action-cm-btn reply-btn" data-comment-id="${comment.id}" title="Reply" aria-label="Reply to comment">
                     <i class="fa-solid fa-reply"></i>
                 </button>
             `;
@@ -1145,7 +1205,7 @@ class CommentsManager {
 
         if (canDelete && !isDeleted) {
             actionButtonsHtml += `
-                <button class="action-cm-btn delete-btn" data-comment-id="${comment.id}" title="Delete comment">
+                <button class="action-cm-btn delete-btn" data-comment-id="${comment.id}" title="Delete comment" aria-label="Delete comment">
                     <i class="fa-solid fa-trash-can"></i>
                 </button>
             `;
@@ -1252,10 +1312,8 @@ class CommentsManager {
             repliesContainer.className = 'replies-container';
 
             comment.replies.forEach(reply => {
-                if (!reply.is_deleted || (reply.is_deleted && this.isAuthor(reply.author_id))) {
-                    const replyElement = this.createCommentElement(reply, true);
-                    repliesContainer.appendChild(replyElement);
-                }
+                const replyElement = this.createCommentElement(reply, true);
+                repliesContainer.appendChild(replyElement);
             });
 
             commentDiv.appendChild(repliesContainer);
@@ -1264,11 +1322,62 @@ class CommentsManager {
         return commentDiv;
     }
 
+    /**
+     * Applies like state
+     */
+    applyLikeState(commentId, likes, liked, displayCount = likes.length) {
+        const comment = this.findComment(commentId);
+        if (comment) {
+            comment.likes = likes;
+        }
+
+        const commentElement = document.querySelector(`.comment[data-comment-id="${commentId}"]`);
+        if (!commentElement) return;
+
+        const likeBtn = commentElement.querySelector('.like-btn');
+        const likeCount = commentElement.querySelector('.like-count');
+
+        if (likeBtn) {
+            likeBtn.classList.toggle('liked', liked);
+            likeBtn.title = liked ? 'Unlike' : 'Like';
+            likeBtn.setAttribute('aria-label', liked ? 'Unlike comment' : 'Like comment');
+            likeBtn.setAttribute('aria-pressed', String(liked));
+        }
+
+        if (likeCount) {
+            likeCount.textContent = Number(displayCount).toLocaleString();
+        }
+    }
+
     async handleLike(commentId) {
         if (!this.isLoggedIn) {
             this.showLoginPrompt();
             return;
         }
+
+        const userId = this.getCurrentUserId();
+        if (!userId) {
+            this.showLoginPrompt();
+            return;
+        }
+
+        // Ignore double-clicks
+        if (this.likeInFlight.has(commentId)) return;
+
+        const comment = this.findComment(commentId);
+        if (!comment) return;
+
+        this.likeInFlight.add(commentId);
+
+        const previousLikes = Array.isArray(comment.likes) ? [...comment.likes] : [];
+        const wasLiked = previousLikes.includes(userId);
+        const nextLiked = !wasLiked;
+        const optimisticLikes = nextLiked
+            ? [...previousLikes, userId]
+            : previousLikes.filter(id => id !== userId);
+
+        // Apply like anyways, confirm on backend later
+        this.applyLikeState(commentId, optimisticLikes, nextLiked);
 
         try {
             const response = await apiFetch(this.apiEndpoints.likeComment, {
@@ -1278,41 +1387,24 @@ class CommentsManager {
                 },
                 body: {
                     comment_id: commentId,
-                    permaLink: this.targetPermaLink,
-                    liker_profile_id: this.getCurrentUserId()
+                    permaLink: this.targetPermaLink
                 }
             });
 
-            if (!response) {
+            if (!response || !response.success) {
                 throw new Error('Failed to like comment');
             }
 
-            if (response.success) {
-                const comment = this.findComment(commentId);
-                if (comment) {
-                    if (response.liked) {
-                        if (!comment.likes) comment.likes = [];
-                        comment.likes.push(this.getCurrentUserId());
-                    } else {
-                        comment.likes = comment.likes.filter(id => id !== this.getCurrentUserId());
-                    }
+            const confirmedLikes = response.liked
+                ? [...new Set([...previousLikes, userId])]
+                : previousLikes.filter(id => id !== userId);
 
-                    // UI
-                    const commentElement = document.querySelector(`[data-comment-id="${commentId}"]`);
-                    if (commentElement) {
-                        const likeBtn = commentElement.querySelector('.like-btn');
-                        const likeCount = commentElement.querySelector('.like-count');
-                        if (likeBtn) {
-                            likeBtn.classList.toggle('liked', response.liked);
-                        }
-                        if (likeCount) {
-                            likeCount.textContent = comment.likes.length;
-                        }
-                    }
-                }
-            }
+            this.applyLikeState(commentId, confirmedLikes, response.liked, response.likes ?? confirmedLikes.length);
         } catch (error) {
+            this.applyLikeState(commentId, previousLikes, wasLiked);
             showToast('Failed to like comment', 'error');
+        } finally {
+            this.likeInFlight.delete(commentId);
         }
     }
 
@@ -1322,7 +1414,7 @@ class CommentsManager {
             return;
         }
 
-        const commentElement = document.querySelector(`[data-comment-id="${commentId}"]`);
+        const commentElement = document.querySelector(`.comment[data-comment-id="${commentId}"]`);
         if (!commentElement) return;
 
         // remove existing reply form
@@ -1336,8 +1428,9 @@ class CommentsManager {
         replyForm.className = 'reply-form';
         replyForm.innerHTML = `
             <div class="reply-form-content">
-                <input class="reply-input" placeholder="Write a reply..." rows="2"></input>
+                <textarea class="reply-input" placeholder="Write a reply..." rows="2" maxlength="500"></textarea>
                 <div class="reply-form-actions">
+                    <span class="reply-hint">Enter to send • Shift+Enter for a new line</span>
                     <button class="reply-submit-btn">Reply</button>
                     <button class="reply-cancel-btn">Cancel</button>
                 </div>
@@ -1355,7 +1448,11 @@ class CommentsManager {
 
         submitBtn.addEventListener('click', async () => {
             const text = textarea.value.trim();
-            if (!text) return;
+            if (text.length < 3) {
+                showToast('Reply must be at least 3 characters', 'error');
+                textarea.focus();
+                return;
+            }
 
             try {
                 submitBtn.disabled = true;
@@ -1366,6 +1463,7 @@ class CommentsManager {
                     headers: {
                         'Content-Type': 'application/json',
                     },
+                    showErrorToast: true,
                     body: {
                         parent_id: commentId,
                         receiverPermaLink: this.targetPermaLink,
@@ -1375,20 +1473,24 @@ class CommentsManager {
                 });
 
                 if (!response) {
+                    return;
+                }
+
+                if (!response.success) {
                     throw new Error('Failed to send reply');
                 }
 
-                if (response.success) {
-                    const parentComment = this.findComment(commentId);
-                    if (parentComment) {
-                        if (!parentComment.replies) parentComment.replies = [];
-                        parentComment.replies.push(response.reply);
+                const parentComment = this.findComment(commentId);
+                if (parentComment) {
+                    if (!parentComment.replies) parentComment.replies = [];
+                    parentComment.replies.push(response.reply);
 
-                        this.rebuildCommentElement(commentId);
-                    }
+                    replyForm.remove();
+                    this.rebuildCommentElement(commentId);
+                    showToast('Reply sent', 'success');
                 }
             } catch (error) {
-                showToast('Failed to send reply', 'error');
+                console.error('Error sending reply:', error);
             } finally {
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Reply';
@@ -1421,6 +1523,7 @@ class CommentsManager {
                 headers: {
                     'Content-Type': 'application/json',
                 },
+                showErrorToast: true,
                 body: {
                     comment_id: commentId,
                     permaLink: this.targetPermaLink
@@ -1428,19 +1531,24 @@ class CommentsManager {
             });
 
             if (!response) {
-                showToast('Failed to delete comment', 'error');
+                return;
             }
 
-            if (response.success) {
-                const comment = this.findComment(commentId);
-                if (comment) {
-                    comment.is_deleted = true;
-                    comment.deleted_at = Date.now();
-                    this.rebuildCommentElement(commentId);
-                }
+            if (!response.success) {
+                showToast('Failed to delete comment', 'error');
+                return;
+            }
+
+            const comment = this.findComment(commentId);
+            if (comment) {
+                comment.is_deleted = true;
+                comment.text = '';
+                comment.deleted_at = Date.now();
+                this.rebuildCommentElement(commentId);
+                showToast('Comment deleted', 'success');
             }
         } catch (error) {
-            showToast('Failed to delete comment', 'error');
+            console.error('Error deleting comment:', error);
         }
     }
 
@@ -1457,20 +1565,20 @@ class CommentsManager {
     }
 
     rebuildCommentElement(commentId) {
-        const commentElement = document.querySelector(`[data-comment-id="${commentId}"]`);
-        if (commentElement) {
-            const comment = this.findComment(commentId);
-            if (comment) {
-                const newElement = this.createCommentElement(comment);
-                commentElement.replaceWith(newElement);
-            }
-        } else {
+        const commentElement = document.querySelector(`.comment[data-comment-id="${commentId}"]`);
+        if (!commentElement) {
             this.loadComments();
+            return;
         }
-    }
 
-    isAuthor(authorId) {
-        return this.currentUserId === authorId;
+        const comment = this.findComment(commentId);
+        if (!comment) return;
+
+        // A rebuilt reply must stay a reply
+        const isReply = !this.pagination.allComments.some(c => c.id === commentId);
+        const newElement = this.createCommentElement(comment, isReply);
+
+        commentElement.replaceWith(newElement);
     }
 
     /**
@@ -1613,6 +1721,8 @@ class CommentsManager {
         this.isLoggedIn = false;
         this.permaLink = null;
         this.playerId = null;
+        this.likeInFlight.clear();
+        this.isSubmittingComment = false;
 
         console.log('CommentsManager destroyed');
     }

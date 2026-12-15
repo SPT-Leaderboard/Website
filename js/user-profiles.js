@@ -785,9 +785,13 @@ async function showPublicProfile(container, player) {
             </div>
             <div class="profile-section">
                 <div class="comment-form">
-                    <textarea class="comment-input" id="comment-text" placeholder="Say something nice..."></textarea>
-                    <button class="comment-submit" id="submit-comment">
-                        <i class="fa-solid fa-paper-plane"></i> Send </button>
+                    <textarea class="comment-input" id="comment-text" placeholder="Say something nice..." maxlength="500" rows="3" aria-label="Write a comment"></textarea>
+                    <div class="comment-form-footer">
+                        <span class="comment-hint">Enter to send • Shift+Enter for a new line</span>
+                        <span class="comment-counter" id="comment-counter">0/500</span>
+                        <button class="comment-submit" id="submit-comment">
+                            <i class="fa-solid fa-paper-plane"></i> Send </button>
+                    </div>
                 </div>
                 <div class="divider"></div>
                 <div class="comments-header">

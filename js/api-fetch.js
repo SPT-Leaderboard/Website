@@ -58,9 +58,21 @@ async function apiFetch(url, options = {}) {
         const response = await fetch(fetchUrl, fetchOptions);
 
         if (!response.ok) {
-            console.error(`[apiFetch] HTTP ${response.status} for ${url}`);
+            let message = `Request failed (${response.status})`;
+
+            try {
+                const errorData = await response.json();
+                const serverMessage = errorData?.error || errorData?.message;
+                if (typeof serverMessage === 'string' && serverMessage.trim() !== '') {
+                    message = serverMessage;
+                }
+            } catch (parseError) {
+                // ok
+            }
+
+            console.error(`[apiFetch] HTTP ${response.status} for ${url}: ${message}`);
             if (showErrorToast && typeof showToast === 'function') {
-                showToast(`Request failed (${response.status})`, 'error');
+                showToast(message, 'error');
             }
             return null;
         }

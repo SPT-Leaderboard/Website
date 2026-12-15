@@ -69,13 +69,10 @@ const ApiPaths = {
 if (isLocalhost) {
     ApiPaths.equipmentBlobStatsPath = `../fallbacks/equipment_history_blob.json`;
     ApiPaths.pmcPfpsPath = `/fallbacks/pmc_avatars/`;
-    ApiPaths.currentSeason = `../fallbacks/season11.json`;
+    ApiPaths.currentSeason = `../fallbacks/season${CURRENT_SEASON}.json`;
     ApiPaths.seasonPath = `../fallbacks/season`;
-    ApiPaths.profileAppearencePath = `http://localhost:3000/api/network/functions/get_player_customization.php`;
     ApiPaths.weaponStatsPath = `../fallbacks/shared/weapon_counters.json?t=${Date.now()}`;
-    ApiPaths.profileComments = `fallbacks/user-comments/player_`;
-    ApiPaths.profileCommentsEnd = `.json?t=${Date.now()}`;
-    ApiPaths.profileUrlPath = `127.0.0.1:5500/#id=`;
+    ApiPaths.profileUrlPath = `${window.location.origin}/#id=`;
     ApiPaths.heartbeatsPath = `../fallbacks/heartbeats.json`;
     ApiPaths.achievementsPath = `../fallbacks/shared/achievement_counters.json`;
     ApiPaths.lastRaidsPath = `../fallbacks/player_raids/`;
