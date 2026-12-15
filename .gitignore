@@ -9,3 +9,4 @@ api/*
 1/*
 dev
 dev/*
+*.cmd
