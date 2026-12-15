@@ -9538,6 +9538,30 @@ input[type="checkbox"]:checked:hover {
     cursor: not-allowed;
 }
 
+.comment-form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.comment-hint {
+    margin-right: auto;
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.38);
+}
+
+.comment-counter {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.comment-counter.limit-reached {
+    color: #ff6b6b;
+}
+
 .comment-submit {
     background: var(--glass-bg);
     color: white;
@@ -9739,12 +9763,15 @@ input[type="checkbox"]:checked:hover {
 
 .reply-input {
     width: 100%;
+    box-sizing: border-box;
+    min-height: 62px;
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     border-radius: var(--border-default);
     padding: 8px 12px;
     color: var(--text-light);
     font-size: 0.9rem;
+    line-height: 1.45;
     resize: vertical;
     font-family: inherit;
     transition: all 0.3s ease;
@@ -9758,8 +9785,16 @@ input[type="checkbox"]:checked:hover {
 
 .reply-form-actions {
     display: flex;
+    align-items: center;
     gap: 8px;
     justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.reply-hint {
+    margin-right: auto;
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.35);
 }
 
 .reply-submit-btn {
@@ -10063,7 +10098,7 @@ input[type="checkbox"]:checked:hover {
 .comment-content {
     color: rgba(255, 255, 255, 0.85);
     line-height: 1.55;
-    padding-left: 68px;
+    padding-left: 65px;
     word-wrap: break-word;
     margin-top: 10px;
     font-size: 0.95rem;
