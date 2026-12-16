@@ -849,7 +849,8 @@ class KeepAliveService {
     #retryCount = 0;
     #maxRetries = 3;
     #heartbeatInterval = 30000;
-    #heartbeatEndpoint = 'api/main/heartbeat/keepalive.php';
+    #heartbeatEndpoint = '/api/main/heartbeat/keepalive.php';
+    #locationListenerBound = false;
 
     start() {
         if (this.#isActive) {
@@ -859,6 +860,7 @@ class KeepAliveService {
 
         this.#isActive = true;
         this.#retryCount = 0;
+        this.#bindLocationListener();
 
         this.#sendHeartbeat().then(r => {
             this.#keepAliveInterval = setInterval(
@@ -886,6 +888,31 @@ class KeepAliveService {
         console.info('KeepAliveService stopped');
     }
 
+    #bindLocationListener() {
+        if (this.#locationListenerBound) return;
+        this.#locationListenerBound = true;
+        window.addEventListener('hashchange', () => this.sendNow());
+    }
+
+    #getCurrentLocation() {
+        const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+        if (path.startsWith('/api/network/tarkov-market')) return 'market';
+        if (
+            path.startsWith('/api/network/explore') ||
+            path.startsWith('/api/network/inventory') ||
+            path.startsWith('/api/network/battlepass') ||
+            path.startsWith('/api/network/trade')
+        ) {
+            return 'network';
+        }
+        return 'website';
+    }
+
+    sendNow() {
+        if (!this.#isActive) return Promise.resolve();
+        return this.#sendHeartbeat();
+    }
+
     async #sendHeartbeat() {
         if (!this.#isActive) {
             return;
@@ -899,6 +926,9 @@ class KeepAliveService {
                 timeout: 10000,
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: {
+                    page: this.#getCurrentLocation()
                 }
             });
 

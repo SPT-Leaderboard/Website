@@ -60,7 +60,7 @@ const ApiPaths = {
     profileComments: '/api/data/user-comments/player_',
     profileCommentsEnd: '.json',
     profileUrlPath: 'https://sptlb.katrinfoxvr.com/#id=',
-    heartbeatsPath: '../api/main/heartbeat/heartbeats.json',
+    heartbeatsPath: '/api/main/heartbeat/status.php',
     achievementsPath: '/api/data/shared/achievement_counters.json',
     pmcPfpsPath: '/api/data/pmc_avatars/',
     globalCounters: '/api/data/shared/global_counters.json',
@@ -78,7 +78,6 @@ if (isLocalhost) {
     ApiPaths.seasonPath = `../fallbacks/season`;
     ApiPaths.weaponStatsPath = `../fallbacks/shared/weapon_counters.json?t=${Date.now()}`;
     ApiPaths.profileUrlPath = `${window.location.origin}/#id=`;
-    ApiPaths.heartbeatsPath = `../fallbacks/heartbeats.json`;
     ApiPaths.achievementsPath = `../fallbacks/shared/achievement_counters.json`;
     ApiPaths.lastRaidsPath = `../fallbacks/player_raids/`;
     ApiPaths.globalCounters = `../fallbacks/shared/global_counters.json`;

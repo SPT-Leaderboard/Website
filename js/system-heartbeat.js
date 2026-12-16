@@ -83,20 +83,24 @@ class HeartbeatMonitor {
         const isOnline = heartbeat && (currentTime - heartbeat.timestamp <= this.onlineThreshold);
 
         if (isOnline) {
-            const isRecentlyInRaid = (heartbeat.type === 'in_raid' && (currentTime - heartbeat.timestamp) < 3000);
+            const isWebsite = heartbeat.source === 'web' || heartbeat.type === 'web';
+            const isRecentlyInRaid = (!isWebsite && heartbeat.type === 'in_raid' && (currentTime - heartbeat.timestamp) < 3000);
 
-            const raidDetails = heartbeat.type === 'in_raid' ? {
+            const raidDetails = (!isWebsite && heartbeat.type === 'in_raid') ? {
                 map: heartbeat.map || 'Unknown',
                 side: heartbeat.side || 'Unknown',
                 gameTime: heartbeat.gameTime || 'Unknown'
             } : null;
 
+            const statusText = isWebsite
+                ? (heartbeat.pageLabel || 'On Website')
+                : (heartbeat.statusText || this._getStatusText(heartbeat.type));
 
             return {
                 isOnline: true,
-                status: heartbeat.type,
-                statusClass: this._getStatusClass(heartbeat.type),
-                statusText: this._getStatusText(heartbeat.type),
+                status: isWebsite ? 'web' : heartbeat.type,
+                statusClass: isWebsite ? 'player-status-lb-website' : this._getStatusClass(heartbeat.type),
+                statusText: statusText,
                 isRecentlyInRaid: isRecentlyInRaid,
                 lastUpdate: heartbeat.timestamp,
                 raidDetails: raidDetails
@@ -142,7 +146,8 @@ class HeartbeatMonitor {
             'in_flea': 'player-status-lb-flea',
             'in_modding': 'player-status-lb-modding',
             'in_trading': 'player-status-lb-trading',
-            'raid_end': 'player-status-lb-finished'
+            'raid_end': 'player-status-lb-finished',
+            'web': 'player-status-lb-website'
         };
         return classes[statusType] || 'player-status-lb-offline';
     }
@@ -158,7 +163,8 @@ class HeartbeatMonitor {
             'in_flea': 'Browsing Flea',
             'in_modding': 'Modding Weapon',
             'in_trading': 'Trading',
-            'raid_end': 'Finished Raid'
+            'raid_end': 'Finished Raid',
+            'web': 'On Website'
         };
         return texts[statusType] || 'Offline';
     }

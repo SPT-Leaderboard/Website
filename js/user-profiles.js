@@ -2097,6 +2097,7 @@ function setupModalCloseHandlers() {
             ProfileState.isProfileOpened = false;
 
             history.replaceState(null, null, ' ');
+            window.keepAliveService?.sendNow?.();
             document.body.style.overflow = 'auto';
 
             restoreScrollPosition();

@@ -1224,6 +1224,13 @@ td {
     border-color: #f59e0b;
 }
 
+/* On website */
+.player-status-lb-website {
+    background: rgba(14, 165, 233, 0.2);
+    color: #7dd3fc;
+    border-color: #0ea5e9;
+}
+
 /* Blink for online */
 #blink {
     display: flex;
@@ -1250,6 +1257,12 @@ td {
 .player-status-lb-stash #blink {
     background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
     box-shadow: 0 0 12px rgba(96, 165, 250, 0.6);
+}
+
+/* On website */
+.player-status-lb-website #blink {
+    background: linear-gradient(135deg, #bae6fd 0%, #0ea5e9 100%);
+    box-shadow: 0 0 12px rgba(14, 165, 233, 0.6);
 }
 
 /* In hideout */
