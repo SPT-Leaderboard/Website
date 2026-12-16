@@ -58,7 +58,12 @@ function setTeamDetails(team, tag) {
     if (Number(bonus.bpPercent || 0) > 0) bonusParts.push(`+${Number(bonus.bpPercent)}% BP EXP`);
 
     setTeamStat('teamBonus', bonusParts.length ? bonusParts.join(' · ') : 'No active bonus');
-    setTeamStat('teamCredits', team ? `${formatTeamNumber(team.totalCreditsEarned)} TC earned` : '—');
+    const teamCreditsEl = document.getElementById('teamCredits');
+    if (teamCreditsEl) {
+        teamCreditsEl.innerHTML = team
+            ? `<i class="fa-solid fa-coins"></i> ${formatTeamNumber(team.totalCreditsEarned)} TC earned`
+            : '—';
+    }
 }
 
 function buildTeamMembers(team) {
@@ -211,7 +216,7 @@ function renderTeamPlayers() {
                     ${rank ? `<img src="${rank.image}" alt="">` : ''}
                     LVL ${player.pmcLevel || 0}
                 </div>
-                ${player.isLeader ? `<span class="player-team-leader-badge">Leader</span>` : ''}
+                ${player.isLeader ? `<span class="player-team-leader-badge"><i class="fa-solid fa-crown"></i> Leader</span>` : ''}
             </div>
             <div class="player-card-team-body">
                 <div class="player-name-team">${player.name ? renderUsernameHTML(player) : escapeHtml('Unknown Player')}</div>

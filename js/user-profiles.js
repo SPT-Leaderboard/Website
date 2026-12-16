@@ -16,6 +16,10 @@ let ProfileState = {
     playerHitDefaultRender: 10
 };
 
+// Badges
+let currentProfileBadgeState = null;
+let allBadgesEscHandler = null;
+
 // Icon base path
 const BREACH_ICON_BASE = '/media/cord_breach/modifiers/';
 
@@ -496,7 +500,7 @@ async function showPublicProfile(container, player) {
                 <div class="friend-button-container"></div>
 
                 ${player.breachTraits && Array.isArray(player.breachTraits.modifiers) && player.breachTraits.modifiers.length > 0 ?
-                    `<div class="player-overview player-breaches">
+            `<div class="player-overview player-breaches">
                         <div class="breaches-mini">
                             <div class="showcase-mini-header">
                                 <span class="showcase-title">Breach Modifiers</span>
@@ -504,14 +508,14 @@ async function showPublicProfile(container, player) {
                             </div>
                             <div class="breaches-items-mini">
                                 ${player.breachTraits.modifiers.map(key => {
-                                    const meta = resolveBreachModifier(key);
-                                    return `
+                const meta = resolveBreachModifier(key);
+                return `
                                     <div class="breach-item-mini" data-tone="${meta.tone}" data-modifier="${escapeHtml(key)}">
                                         <img src="${meta.iconUrl}" alt="" loading="lazy" decoding="async" onerror="this.src='${BREACH_FALLBACK_ICON}';this.classList.add('is-fallback')">
                                             <span class="breach-tooltip breach-tooltip--name">${escapeHtml(meta.label)}</span>
                                             <span class="breach-tooltip breach-tooltip--desc">${escapeHtml(meta.description || '')}</span>
                                     </div>`;
-                                }).join('')}
+            }).join('')}
                             </div>
                         </div>
                     </div>`
@@ -1065,7 +1069,7 @@ async function showPublicProfile(container, player) {
 
     //user-hideout.js
     loadHideoutData(player.hideout);
-    
+
     // Records
     ProfileState.tabManager = new TabManager(player.id, leaderboardData);
 
@@ -1720,129 +1724,375 @@ function resolveBreachModifier(key) {
     };
 }
 
-function generateBadgesHTML(player) {
-    let badges = "";
-
-    const seasonTiers = [
-        {
-            condition: (seasons) => seasons >= 1 && seasons <= 2,
-            icon: "fa-solid fa-gamepad",
-            style: "",
-            tooltip: (seasons) => `This player has been around for ${seasons} season${seasons === 1 ? '' : 's'}! Say hi!`
-        },
-        {
-            condition: (seasons) => seasons >= 3 && seasons <= 4,
-            icon: "fa-solid fa-medal",
-            style: "color: rgb(100, 149, 237)",
-            tooltip: (seasons) => `${seasons} seasons of service`
-        },
-        {
-            condition: (seasons) => seasons >= 5 && seasons <= 6,
-            icon: "fa-solid fa-star",
-            style: "color: rgba(205, 50, 128, 1)",
-            tooltip: (seasons) => `${seasons} seasons of service`
-        },
-        {
-            condition: (seasons) => seasons >= 7 && seasons <= 8,
-            icon: "fa-solid fa-crown",
-            style: "color: #FFD700; text-shadow: 0 0 5px #FFD700, 0 0 20px #FFD700, 0 0 30px #FFD700;",
-            tooltip: (seasons) => `${seasons} seasons of service`
-        },
-        {
-            condition: (seasons) => seasons >= 9,
-            icon: "fa-solid fa-eye",
-            style: "color: #B9F2FF; text-shadow: 0 0 5px #B9F2FF, 0 0 20px #B9F2FF, 0 0 40px #B9F2FF; animation: pulse 2s infinite;",
-            tooltip: (seasons) => `${seasons} seasons of service `
-        }
-    ];
-
-    // Prestige badge
-    if (player.prestige && player.prestige > 0) {
-        badges += `<div class="badge tooltip">
-            <img src="media/prestige${player.prestige}.png" width="40" height="40" alt="Prestige">
-            <span class="tooltiptext">This player has reached prestige level ${player.prestige}</span>
-        </div>`;
+function getBadgeIconHtml(icon, style = '', isImage = false, size = 35) {
+    if (isImage) {
+        return `<img src="${escapeHtml(icon)}" width="${size}" height="${size}" alt="">`;
     }
 
-    // Has won last season
+    return `<em class="${icon}" style="${style}"></em>`;
+}
+
+function makeTieredBadge(config) {
+    const value = Math.max(0, Number(config.value || 0));
+    let level = 0;
+    
+    config.tiers.forEach((tier) => {
+        if (value >= tier.threshold) level += 1;
+    });
+
+    const current = level > 0 ? config.tiers[level - 1] : null;
+    const next = config.tiers[level] || null;
+    const progress = next ? Math.max(0, Math.min(100, Math.round((value / next.threshold) * 100))) : 100;
+    const fmt = config.formatValue || ((v) => Number(v).toLocaleString());
+    const unit = config.unit ? ` ${config.unit}` : '';
+    const icon = current?.icon || config.icon || 'fa-solid fa-award';
+    const style = current?.style || (current?.color ? `color: ${current.color}` : 'color: #6b7280');
+    const tierTitle = current?.title || 'Locked';
+    const fullName = tierTitle;
+    const progressText = next
+        ? `${fmt(value)} / ${fmt(next.threshold)}${unit}`
+        : `Maxed (${fmt(value)}${unit})`;
+    const tooltip = current
+        ? `${config.description} ${progressText}.`
+        : `${config.description} ${progressText}.`;
+
+    return {
+        id: config.id,
+        name: fullName,
+        description: config.description,
+        tierText: tierTitle,
+        kind: 'tiered',
+        earned: level > 0,
+        category: config.category || 'other',
+        progress,
+        progressText,
+        tooltip,
+        iconHtml: getBadgeIconHtml(icon, style),
+        extraClass: '',
+        sortValue: level * 100 + progress
+    };
+}
+
+function makeSingleBadge(config) {
+    return {
+        id: config.id,
+        name: config.name,
+        description: config.description,
+        kind: 'single',
+        earned: !!config.earned,
+        category: config.category || 'other',
+        progress: 100,
+        progressText: '',
+        tooltip: config.description,
+        iconHtml: getBadgeIconHtml(config.icon, config.style || '', config.isImage, config.size || 35),
+        extraClass: config.extraClass || '',
+        sortValue: config.earned ? 1000 : 0
+    };
+}
+
+function buildPlayerBadges(player) {
+    const important = [];
+    const other = [];
+
+    if (player.prestige && player.prestige > 0) {
+        important.push(makeSingleBadge({
+            id: 'prestige',
+            name: `Prestige ${player.prestige}`,
+            description: `Reached prestige level ${player.prestige}.`,
+            earned: true,
+            category: 'important',
+            icon: `media/prestige${player.prestige}.png`,
+            isImage: true,
+            size: 40
+        }));
+    }
+
     if (player.isWinner) {
-        badges += `<div class="badge tooltip">
-            <em class="fa-solid fa-trophy" style="color:rgba(252, 255, 91, 1);"></em>
-            <span class="tooltiptext">This player is a winner of previous Season!</span>
-        </div>`;
+        important.push(makeSingleBadge({
+            id: 'winner',
+            name: 'Season Winner',
+            description: 'Winner of the previous season.',
+            earned: true,
+            category: 'important',
+            icon: 'fa-solid fa-trophy',
+            style: 'color: rgba(252, 255, 91, 1);'
+        }));
+    }
+
+    if (player.dev) {
+        important.push(makeSingleBadge({
+            id: 'staff',
+            name: 'Staff Member',
+            description: 'Part of SPTLB team.',
+            earned: true,
+            category: 'important',
+            icon: 'fa-solid fa-user-shield promo-name',
+            style: 'font-size: 18px;'
+        }));
+    }
+
+    if (player.hasKappa) {
+        important.push(makeSingleBadge({
+            id: 'kappa',
+            name: 'Kappa',
+            description: 'Acquired the Kappa secure container.',
+            earned: true,
+            category: 'important',
+            icon: '/media/kappa.png',
+            isImage: true
+        }));
+    }
+
+    if (player.trusted && !player.dev) {
+        important.push(makeSingleBadge({
+            id: 'trusted',
+            name: 'Trusted',
+            description: 'Profile verified by SPTLB team.',
+            earned: true,
+            category: 'important',
+            icon: '/media/trusted.png',
+            isImage: true,
+            size: 30
+        }));
+    }
+
+    if (player.isHardcore) {
+        important.push(makeSingleBadge({
+            id: 'hardcore',
+            name: 'Hardcore',
+            description: 'Plays in Hardcore mode.',
+            earned: true,
+            category: 'important',
+            icon: '/media/legacy/icon_kia.png',
+            isImage: true,
+            size: 30
+        }));
     }
 
     if (isPremium(player)) {
-        badges += `<div class="badge tooltip badge-premium">
-            <em class="fa-solid fa-bolt"></em>
-            <span class="tooltiptext">Premium BattlePass Owner</span>
-        </div>`;
+        important.push(makeSingleBadge({
+            id: 'premium',
+            name: 'Premium',
+            description: 'Premium BattlePass subscriber.',
+            earned: true,
+            category: 'important',
+            icon: 'fa-solid fa-bolt',
+            extraClass: 'badge-premium'
+        }));
     }
 
-    // Was banned before
+    const seasons = Math.max(0, Number(player.seasonsPlayed || 0));
+    important.push(makeTieredBadge({
+        id: 'seasons',
+        name: 'Service',
+        description: `${seasons} season${seasons === 1 ? '' : 's'} of service on SPT Leaderboard.`,
+        value: seasons,
+        tiers: [
+            { threshold: 1, title: 'Newcomer', icon: 'fa-solid fa-gamepad', style: 'color: #9ca3af' },
+            { threshold: 3, title: 'Regular', icon: 'fa-solid fa-medal', style: 'color: rgb(100, 149, 237)' },
+            { threshold: 5, title: 'Veteran', icon: 'fa-solid fa-star', style: 'color: rgba(205, 50, 128, 1)' },
+            { threshold: 7, title: 'Elite', icon: 'fa-solid fa-crown', style: 'color: #FFD700; text-shadow: 0 0 5px #FFD700, 0 0 20px #FFD700, 0 0 30px #FFD700;' },
+            { threshold: 9, title: 'Legend', icon: 'fa-solid fa-eye', style: 'color: #B9F2FF; text-shadow: 0 0 5px #B9F2FF, 0 0 20px #B9F2FF, 0 0 40px #B9F2FF; animation: pulse 2s infinite;' }
+        ],
+        category: 'important',
+        formatValue: (v) => `${v} season${Number(v) === 1 ? '' : 's'}`
+    }));
+
+    const totalSeconds = Number(player.totalAccountPlayTime ?? player.totalPlayTime ?? player.pmcPlayTime ?? player.raidTime ?? 0);
+    const totalHours = Math.floor(totalSeconds / 3600);
+    other.push(makeTieredBadge({
+        id: 'hours',
+        name: 'Playtime',
+        description: 'Total hours spent on Leaderboard.',
+        value: totalHours,
+        unit: 'h',
+        icon: 'fa-solid fa-clock',
+        tiers: [
+            { threshold: 10, title: 'Getting Started', color: '#9ca3af' },
+            { threshold: 50, title: 'Regular', color: '#60a5fa' },
+            { threshold: 100, title: 'Dedicated', color: '#a78bfa' },
+            { threshold: 250, title: 'Veteran', color: '#f472b6' },
+            { threshold: 500, title: 'Grinder', color: '#fb923c' },
+            { threshold: 1000, title: 'Obsessed', color: '#facc15' },
+            { threshold: 2000, title: 'Is it- time to stop yet?', color: '#f43f5e' }
+        ]
+    }));
+
+    const totalRaids = Math.max(0, Number(player.networkRaids ?? player.totalRaids ?? ((player.pmcRaids || 0) + (player.scavRaids || 0))));
+    other.push(makeTieredBadge({
+        id: 'raids',
+        name: 'Raid Veteran',
+        description: 'Total raids completed.',
+        value: totalRaids,
+        icon: 'fa-solid fa-crosshairs',
+        tiers: [
+            { threshold: 25, title: 'Scavenger', color: '#9ca3af' },
+            { threshold: 100, title: 'Raider', color: '#60a5fa' },
+            { threshold: 250, title: 'Operator', color: '#a78bfa' },
+            { threshold: 500, title: 'Warlord', color: '#f472b6' },
+            { threshold: 1000, title: 'Veteran', color: '#fb923c' },
+            { threshold: 2500, title: 'Legend', color: '#facc15' },
+            { threshold: 5000, title: 'Mythic', color: '#f43f5e' }
+        ]
+    }));
+
     if (player.wasBannedBefore) {
-        badges += `<div class="badge tooltip">
-        <em class='fa-solid fa-bullseye' style="color:rgba(255, 204, 204, 1);"></em>
-        <span class="tooltiptext">Mark of the dead. This player was previously banned</span>
-      </div>`;
+        other.push(makeSingleBadge({
+            id: 'banned-before',
+            name: 'Mark of the Dead',
+            description: 'This player was previously banned.',
+            earned: true,
+            icon: 'fa-solid fa-bullseye',
+            style: 'color: rgba(255, 204, 204, 1);'
+        }));
     }
 
-    // Kappa
-    if (player.hasKappa) {
-        badges += `<div class="badge tooltip">
-            <img src="/media/kappa.png" width="35" height="35" alt="Kappa">
-            <span class="tooltiptext">This player acquired Kappa!</span>
-        </div>`;
-    }
-
-    // Dev
-    if (player.dev) {
-        badges += `<div class="badge tooltip">
-            <em class="fa-solid fa-user-shield promo-name" alt="Staff" style="font-size: 18px;"></em>
-            <span class="tooltiptext">Staff Member</span>
-        </div>`;
-    }
-
-    // Hardcore
-    if (player.isHardcore) {
-        badges += `<div class="badge tooltip">
-            <img src="/media/legacy/icon_kia.png" width="30" height="30" alt="Hardcore">
-            <span class="tooltiptext">Hardcore Player</span>
-        </div>`;
-    }
-
-    if (player.seasonsPlayed && player.seasonsPlayed > 1) {
-        const seasons = player.seasonsPlayed;
-        const tier = seasonTiers.find(t => t.condition(seasons));
-
-        if (tier) {
-            badges += `<div class="badge tooltip">
-                <em class='${tier.icon}' style="${tier.style}"></em>
-                <span class="tooltiptext">${tier.tooltip(seasons)}</span>
-            </div>`;
-        }
-    }
-
-    if (player?.trusted && !player?.dev) {
-        badges += `<div class="badge tooltip">
-        <img src="/media/trusted.png" width="30" height="30" alt="Trusted">
-        <span class="tooltiptext">Verified Profile by SPTLB Team</span>
-      </div>`;
-    }
-
-    if (player?.suspicious === true && !player.isCasual) {
-        badges += `<div class="badge tooltip">
-         <em class="fa-solid fa-triangle-exclamation" style="color:rgb(255, 214, 100);"></em>
-         <span class="tooltiptext">Marked as suspicious by SkillIssueDetector™ (Beta)</span>
-        </div>`;
+    if (player.suspicious === true && !player.isCasual) {
+        other.push(makeSingleBadge({
+            id: 'suspicious',
+            name: 'Under Review',
+            description: 'Marked as suspicious by SkillIssueDetector™.',
+            earned: true,
+            icon: 'fa-solid fa-triangle-exclamation',
+            style: 'color: rgb(255, 214, 100);'
+        }));
     } else {
-        badges += `<div class="badge tooltip">
-        <em class='fa-solid fa-shield' style="color:rgb(100, 255, 165);"></em>
-        <span class="tooltiptext">Profile in good standing</span>
-      </div>`;
+        other.push(makeSingleBadge({
+            id: 'standing',
+            name: 'Good Standing',
+            description: 'Profile in good standing.',
+            earned: true,
+            icon: 'fa-solid fa-shield',
+            style: 'color: rgb(100, 255, 165);'
+        }));
     }
 
-    return badges;
+    other.sort((a, b) => {
+        if (a.earned !== b.earned) return a.earned ? -1 : 1;
+        return b.sortValue - a.sortValue;
+    });
+
+    return { important, other };
+}
+
+function renderCompactBadge(badge) {
+    const classes = ['badge', 'tooltip'];
+    if (badge.extraClass) classes.push(badge.extraClass);
+    if (!badge.earned) classes.push('badge-locked');
+    return `<div class="${classes.join(' ')}"${badge.earned ? '' : ' style="opacity:.45;"'}>
+        ${badge.iconHtml}
+        <span class="tooltiptext"><strong>${escapeHtml(badge.name)}</strong><br>${escapeHtml(badge.tooltip)}</span>
+    </div>`;
+}
+
+function renderBadgeModalCard(badge) {
+    const iconClass = badge.extraClass ? ` ${badge.extraClass}` : '';
+    return `<div class="all-badges-card ${badge.earned ? 'is-earned' : 'is-locked'}">
+        <div class="all-badges-icon${iconClass}">${badge.iconHtml}</div>
+        <div class="all-badges-info">
+            <div class="all-badges-name">${escapeHtml(badge.name)}</div>
+            <div class="all-badges-desc">${escapeHtml(badge.description)}</div>
+            ${badge.kind === 'tiered' ? `
+                <div class="all-badges-progress">
+                    <div class="all-badges-bar"><span style="width: ${badge.progress}%"></span></div>
+                    <small>${escapeHtml(badge.progressText)}</small>
+                </div>` : ''}
+        </div>
+    </div>`;
+}
+
+function generateBadgesHTML(player) {
+    const groups = buildPlayerBadges(player);
+    currentProfileBadgeState = { player, groups };
+
+    const allBadges = [...groups.important, ...groups.other];
+    const earnedCount = allBadges.filter((badge) => badge.earned).length;
+    const compactBadges = [
+        ...groups.important.filter((badge) => badge.earned),
+        ...groups.other.filter((badge) => badge.earned)
+    ].slice(0, 9);
+
+    let html = compactBadges.map(renderCompactBadge).join('');
+    html += `<button type="button" class="badges-view-all" onclick="openAllBadgesModal()">
+        <i class="fa-solid fa-award"></i>
+        <span>All badges</span>
+        <small>${earnedCount}/${allBadges.length}</small>
+    </button>`;
+    return html;
+}
+
+function closeAllBadgesModal() {
+    const modal = document.getElementById('allBadgesModal');
+    if (modal) modal.remove();
+    if (allBadgesEscHandler) {
+        document.removeEventListener('keydown', allBadgesEscHandler);
+        allBadgesEscHandler = null;
+    }
+}
+
+function openAllBadgesModal() {
+    if (!currentProfileBadgeState) return;
+
+    closeAllBadgesModal();
+
+    const { player, groups } = currentProfileBadgeState;
+    const allBadges = [...groups.important, ...groups.other];
+    const earnedCount = allBadges.filter((badge) => badge.earned).length;
+
+    const modal = document.createElement('div');
+    modal.id = 'allBadgesModal';
+    modal.className = 'all-badges-modal';
+    modal.innerHTML = `
+        <div class="all-badges-overlay" data-close-all-badges></div>
+        <div class="all-badges-content" role="dialog" aria-modal="true" aria-label="All badges">
+            <div class="all-badges-header">
+                <div>
+                    <h2>${escapeHtml(player.name || 'Player')}</h2>
+                    <p>${earnedCount} of ${allBadges.length} badges earned</p>
+                </div>
+                <button type="button" class="all-badges-close" data-close-all-badges aria-label="Close badges">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="all-badges-body">
+                <section class="all-badges-section">
+                    <div class="all-badges-section-head">
+                        <h3>Important</h3>
+                        <span>Rare and account badges</span>
+                    </div>
+                    <div class="all-badges-grid">
+                        ${groups.important.length
+            ? groups.important.map(renderBadgeModalCard).join('')
+            : '<div class="all-badges-empty">No important badges yet.</div>'}
+                    </div>
+                </section>
+                <section class="all-badges-section">
+                    <div class="all-badges-section-head">
+                        <h3>Other Badges</h3>
+                        <span>Most achieved first. Upgradeable badges show progress.</span>
+                    </div>
+                    <div class="all-badges-grid">
+                        ${groups.other.map(renderBadgeModalCard).join('')}
+                    </div>
+                </section>
+            </div>
+        </div>`;
+
+    document.body.appendChild(modal);
+    requestAnimationFrame(() => modal.classList.add('active'));
+
+    modal.querySelectorAll('[data-close-all-badges]').forEach((el) => {
+        el.addEventListener('click', closeAllBadgesModal);
+    });
+
+    allBadgesEscHandler = (event) => {
+        if (event.key === 'Escape') {
+            document.removeEventListener('keydown', allBadgesEscHandler);
+            allBadgesEscHandler = null;
+            closeAllBadgesModal();
+        }
+    };
+    document.addEventListener('keydown', allBadgesEscHandler);
 }
 
 function getPlayerSideImageHTML(player) {
@@ -2065,6 +2315,7 @@ function setupModalCloseHandlers() {
      * @returns {void}
      */
     function closeProfile() {
+        closeAllBadgesModal();
         modal.classList.remove('active');
         modal.classList.add('closing');
 
