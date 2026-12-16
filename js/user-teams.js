@@ -1,18 +1,24 @@
 //     _____ ____  ______   __    _________    ____  __________  ____  ____  ___    ____  ____ 
 //    / ___// __ \/_  __/  / /   / ____/   |  / __ \/ ____/ __ \/ __ )/ __ \/   |  / __ \/ __ \
 //    \__ \/ /_/ / / /    / /   / __/ / /| | / / / / __/ / /_/ / __  / / / / /| | / /_/ / / / /  
-//   ___/ / ____/ / /    / /___/ /___/ ___ |/ /_/ / /___/ _, _/ /_/ / /_/ / ___ |/ _, _/ /_/ / 
+//   ___/ / ____/ / /    / /___/ /___/ ___ |/ /_/ / /___/ _, _/ /_/ / /_/ / ___ |/ _, _/ /_/ /
 //  /____/_/     /_/    /_____/_____/_/  |_/_____/_____/_/ |_/_____/\____/_/  |_/_/ |_/_____/  
 
 let currentTeamData = [];
+let allTeamData = [];
+let currentTeamInfo = null;
+let requestedTeamTag = '';
 
 function initTeamModal() {
     const modal = document.getElementById('teamModal');
+    if (!modal) return;
+
     const closeBtn = modal.querySelector('.team-modal-close');
     const overlay = modal.querySelector('.team-modal-overlay');
 
-    closeBtn.addEventListener('click', closeTeamModal);
-    overlay.addEventListener('click', closeTeamModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeTeamModal);
+    if (overlay) overlay.addEventListener('click', closeTeamModal);
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && modal.classList.contains('active')) {
             closeTeamModal();
@@ -20,29 +26,90 @@ function initTeamModal() {
     });
 }
 
-function openTeam(tag) {
-    const modal = document.getElementById('teamModal');
-    const teamNameElement = document.getElementById('teamName');
+function formatTeamNumber(value) {
+    return Number(value || 0).toLocaleString();
+}
 
-    const seen = new Set();
+function formatTeamDate(timestamp) {
+    if (!timestamp) return '—';
+    return new Date(Number(timestamp) * 1000).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    });
+}
 
-    currentTeamData = leaderboardData
-        .filter(player =>
-            player.teamTag && player.teamTag.toLowerCase() === tag.toLowerCase()
-        )
-        .filter(player => {
-            const key = (player.permaLink || player.id || '').toLowerCase();
-            if (!key || seen.has(key)) return false;
-            seen.add(key);
-            return true;
+function setTeamDetails(team, tag) {
+    const tagKey = String(tag || '').toUpperCase();
+
+    currentTeamInfo = team || null;
+
+    setTeamStat('teamName', team?.tag ? `[${team.tag}]` : (tagKey ? `[${tagKey}]` : 'Team'));
+    setTeamStat('teamFullName', team?.name || (team ? 'Team Overview' : 'Team not found'));
+    setTeamStat('teamDescription', team?.description || (team ? 'No description yet.' : 'This team no longer exists.'));
+
+    setTeamStat('teamLeader', team?.leaderName || '—');
+    setTeamStat('teamCreated', team ? formatTeamDate(team.createdAt) : '—');
+    setTeamStat('teamRequirement', team?.requirementsText || '—');
+
+    const bonus = team?.bonus || {};
+    const bonusParts = [];
+    if (Number(bonus.lcPercent || 0) > 0) bonusParts.push(`+${Number(bonus.lcPercent)}% LC`);
+    if (Number(bonus.bpPercent || 0) > 0) bonusParts.push(`+${Number(bonus.bpPercent)}% BP EXP`);
+
+    setTeamStat('teamBonus', bonusParts.length ? bonusParts.join(' · ') : 'No active bonus');
+    setTeamStat('teamCredits', team ? `${formatTeamNumber(team.totalCreditsEarned)} TC earned` : '—');
+}
+
+function buildTeamMembers(team) {
+    if (!team) return [];
+
+    const lbPlayers = Array.isArray(leaderboardData) ? leaderboardData : [];
+    const lbById = new Map();
+    const lbByPerma = new Map();
+
+    lbPlayers.forEach(player => {
+        if (player.id) lbById.set(String(player.id), player);
+        if (player.permaLink) lbByPerma.set(String(player.permaLink), player);
+    });
+
+    return (team.members || [])
+        .map(member => {
+            const lb = lbById.get(String(member.id)) || lbByPerma.get(String(member.id)) || null;
+
+            return {
+                ...(lb || {}),
+                id: member.id,
+                name: lb?.name || member.name || 'Unknown Player',
+                teamTag: team.tag,
+                rating: lb?.networkRaids || 0,
+                isLeader: !!member.isLeader,
+                joinedAt: member.joinedAt || 0,
+                contribution: member.contribution || 0
+            };
         })
-        .map(player => ({
-            ...player,
-            rating: player.networkRaids || 0
-        }))
-        .sort((a, b) => b.rating - a.rating || (b.pmcLevel || 0) - (a.pmcLevel || 0));
+        .sort((a, b) => {
+            if (a.isLeader !== b.isLeader) return a.isLeader ? -1 : 1;
+            return b.rating - a.rating || (b.pmcLevel || 0) - (a.pmcLevel || 0);
+        });
+}
 
-    teamNameElement.textContent = tag;
+async function openTeam(tag) {
+    const modal = document.getElementById('teamModal');
+    if (!modal) return;
+
+    requestedTeamTag = String(tag || '').toUpperCase();
+
+    let team = typeof findManagedTeamByTag === 'function' ? findManagedTeamByTag(requestedTeamTag) : null;
+
+    if (!team && typeof loadManagedTeams === 'function') {
+        await loadManagedTeams();
+        team = findManagedTeamByTag(requestedTeamTag);
+    }
+
+    setTeamDetails(team, requestedTeamTag);
+    allTeamData = buildTeamMembers(team);
+    currentTeamData = getVisibleTeamMembers(allTeamData);
 
     renderTeamStats();
     renderTeamPlayers();
@@ -51,8 +118,21 @@ function openTeam(tag) {
     document.body.style.overflow = 'hidden';
 }
 
+function getVisibleTeamMembers(members) {
+    if (!Array.isArray(members) || members.length === 0) return [];
+
+    const leader = members.find(member => member.isLeader) || members[0];
+    const others = members
+        .filter(member => member !== leader)
+        .sort((a, b) => b.rating - a.rating || (b.pmcLevel || 0) - (a.pmcLevel || 0))
+        .slice(0, 3);
+
+    return [leader, ...others];
+}
+
 function renderTeamStats() {
-    const playerCount = currentTeamData.length;
+    const statsData = allTeamData.length > 0 ? allTeamData : currentTeamData;
+    const playerCount = statsData.length;
 
     if (playerCount === 0) {
         setTeamStat('teamPlayersCount', 0);
@@ -64,11 +144,11 @@ function renderTeamStats() {
         return;
     }
 
-    const totalLevel = currentTeamData.reduce((sum, p) => sum + (p.pmcLevel || 0), 0);
-    const totalRaids = currentTeamData.reduce((sum, p) => sum + (p.pmcRaids || 0), 0);
-    const totalKills = currentTeamData.reduce((sum, p) => sum + (p.pmcKills || 0), 0);
+    const totalLevel = statsData.reduce((sum, p) => sum + (p.pmcLevel || 0), 0);
+    const totalRaids = statsData.reduce((sum, p) => sum + (p.pmcRaids || 0), 0);
+    const totalKills = statsData.reduce((sum, p) => sum + (p.pmcKills || 0), 0);
     const avgSurvival = Math.round(
-        currentTeamData.reduce((sum, p) => sum + (p.survivalRate || 0), 0) / playerCount
+        statsData.reduce((sum, p) => sum + (p.survivalRate || 0), 0) / playerCount
     );
 
     setTeamStat('teamPlayersCount', playerCount.toLocaleString());
@@ -88,27 +168,29 @@ function setTeamStat(id, value) {
 
 function renderTeamPlayers() {
     const container = document.getElementById('teamPlayersContainer');
+    if (!container) return;
     container.innerHTML = '';
 
     if (currentTeamData.length === 0) {
         container.innerHTML = `
             <div class="team-modal-empty">
                 <i class="fa-solid fa-users-slash"></i>
-                <p>No members found for this team.</p>
+                <p>${currentTeamInfo ? 'No members found for this team.' : 'This team is not managed anymore.'}</p>
             </div>
         `;
+        renderTeamMoreMembers();
         return;
     }
 
     const fragment = document.createDocumentFragment();
 
     currentTeamData.forEach((player, index) => {
-        const imagePath = `${ApiPaths.pmcPfpsPath}${player.permaLink}_full.png`;
+        const imagePath = `${ApiPaths.pmcPfpsPath}${player.permaLink || player.id}_full.png`;
         const rank = player.rating > 0 ? getRank(player.rating) : null;
 
         const stats = [
             { label: 'PMC Raids', value: (player.pmcRaids || 0).toLocaleString() },
-            { label: 'KDR', value: (player.killToDeathRatio || 0).toFixed(2) },
+            { label: 'KDR', value: Number(player.killToDeathRatio || 0).toFixed(2) },
             { label: 'Survival', value: `${player.survivalRate || 0}%` },
             { label: 'Lifetime', value: formatSeconds(player.averageLifeTime || 0) }
         ];
@@ -129,6 +211,7 @@ function renderTeamPlayers() {
                     ${rank ? `<img src="${rank.image}" alt="">` : ''}
                     LVL ${player.pmcLevel || 0}
                 </div>
+                ${player.isLeader ? `<span class="player-team-leader-badge">Leader</span>` : ''}
             </div>
             <div class="player-card-team-body">
                 <div class="player-name-team">${player.name ? renderUsernameHTML(player) : escapeHtml('Unknown Player')}</div>
@@ -153,10 +236,28 @@ function renderTeamPlayers() {
     });
 
     container.appendChild(fragment);
+    renderTeamMoreMembers();
+}
+
+function renderTeamMoreMembers() {
+    const moreBar = document.getElementById('teamMoreMembers');
+    if (!moreBar) return;
+
+    const hiddenCount = Math.max(0, allTeamData.length - currentTeamData.length);
+
+    if (hiddenCount === 0) {
+        moreBar.hidden = true;
+        moreBar.textContent = '';
+        return;
+    }
+
+    moreBar.hidden = false;
+    moreBar.textContent = `and ${hiddenCount} more player${hiddenCount === 1 ? '' : 's'}`;
 }
 
 function closeTeamModal() {
     const modal = document.getElementById('teamModal');
+    if (!modal) return;
     modal.classList.remove('active');
     document.body.style.overflow = '';
 }

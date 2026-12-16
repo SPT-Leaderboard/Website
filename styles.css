@@ -10527,6 +10527,8 @@ input[type="checkbox"]:checked:hover {
     box-shadow: var(--glass-shadow);
     transform: scale(0.985) translateY(8px);
     transition: transform 0.25s ease, opacity 0.25s ease;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .team-modal-container.active .team-modal-content {
@@ -10595,6 +10597,61 @@ input[type="checkbox"]:checked:hover {
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.team-modal-description {
+    margin: 12px 0 0;
+    color: var(--text-light);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.team-modal-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.team-modal-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: var(--border-default);
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.03);
+    min-width: 0;
+}
+
+.team-modal-detail span {
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.team-modal-detail strong {
+    color: var(--text-white);
+    font-size: 0.85rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.player-team-leader-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 4px 9px;
+    border-radius: var(--border-default);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
 }
 
@@ -10667,7 +10724,7 @@ input[type="checkbox"]:checked:hover {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    flex: 1;
+    flex: 0 0 auto;
 }
 
 .team-modal-members-title {
@@ -10698,8 +10755,25 @@ input[type="checkbox"]:checked:hover {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
     gap: 16px;
-    overflow-y: auto;
+    overflow: visible;
     padding: 2px 6px 10px 2px;
+}
+
+.team-modal-more {
+    margin-top: 4px;
+    padding: 10px 14px;
+    border-radius: var(--border-default);
+    border: 1px dashed var(--glass-border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-align: center;
+}
+
+.team-modal-more[hidden] {
+    display: none;
 }
 
 .team-modal-empty {

@@ -152,7 +152,15 @@
                 <header class="team-modal-header">
                     <div class="team-modal-title-row">
                         <h2 class="team-modal-title"><span id="teamName" class="team-modal-tag"></span></h2>
-                        <span class="team-modal-subtitle">Team Overview</span>
+                        <span id="teamFullName" class="team-modal-subtitle">Team Overview</span>
+                    </div>
+                    <p class="team-modal-description" id="teamDescription"></p>
+                    <div class="team-modal-details">
+                        <div class="team-modal-detail"><span>Leader</span><strong id="teamLeader">—</strong></div>
+                        <div class="team-modal-detail"><span>Created</span><strong id="teamCreated">—</strong></div>
+                        <div class="team-modal-detail"><span>Join Requirement</span><strong id="teamRequirement">—</strong></div>
+                        <div class="team-modal-detail"><span>Team Bonus</span><strong id="teamBonus">—</strong></div>
+                        <div class="team-modal-detail"><span>Team Credits</span><strong id="teamCredits">—</strong></div>
                     </div>
                 </header>
                 <div class="team-modal-stats-grid">
@@ -208,6 +216,7 @@
                     <div class="team-modal-players-container" id="teamPlayersContainer">
                         <!-- JS -->
                     </div>
+                    <div class="team-modal-more" id="teamMoreMembers" hidden></div>
                 </div>
             </div>
         </div>

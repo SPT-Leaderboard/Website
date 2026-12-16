@@ -6,6 +6,10 @@
 
 let leaderboardData = []; // DYNAMIC: Main leaderboard data for the current season
 let oldLeaderboardData = []; // DYNAMIC: Previous leaderboard data for the current season
+let managedTeams = []; // Managed teams loaded from the backend (teams.json)
+let managedTeamsByMemberId = new Map();
+let managedTeamsByTag = new Map();
+let managedTeamsLoaded = false;
 const CURRENT_SEASON = 12;
 
 // DYNAMIC: Indicates when user is logged in Network or not
@@ -62,7 +66,8 @@ const ApiPaths = {
     globalCounters: '/api/data/shared/global_counters.json',
     achievementsDataPath: `achievements/js/compiledAchData.json`,
     achievementsCustomDataPath: `achievements/js/compiledAchSEData.json`,
-    equipmentBlobStatsPath: `../api/data/pmc_equipment_blob/equipment_history_blob.json`
+    equipmentBlobStatsPath: `../api/data/pmc_equipment_blob/equipment_history_blob.json`,
+    teamsPath: '/api/network/functions/teams/public_teams.php'
 };
 
 // Paths for local files if testing locally
@@ -202,6 +207,9 @@ async function loadSeasonData(season) {
 
         newLeaderboardData = data.leaderboard || [];
 
+        await loadManagedTeams();
+        applyManagedTeamTags(newLeaderboardData);
+
         if (newLeaderboardData.length === 0 || (newLeaderboardData.length === 1 && Object.keys(newLeaderboardData[0]).length === 0)) {
             if (emptyLeaderboardNotification) emptyLeaderboardNotification.style.display = 'block';
             await resetStats();
@@ -266,10 +274,67 @@ function areLeaderboardsEqual(oldData, newData) {
     if (!oldData || !newData) return false;
     if (oldData.length !== newData.length) return false;
 
-    const oldHash = oldData.map(p => `${p.name}_${p.absoluteLastTime}_${p.pmcKills}`).join('|');
-    const newHash = newData.map(p => `${p.name}_${p.absoluteLastTime}_${p.pmcKills}`).join('|');
+    const oldHash = oldData.map(p => `${p.name}_${p.absoluteLastTime}_${p.pmcKills}_${p.teamTag || ''}`).join('|');
+    const newHash = newData.map(p => `${p.name}_${p.absoluteLastTime}_${p.pmcKills}_${p.teamTag || ''}`).join('|');
 
     return oldHash === newHash;
+}
+
+/**
+ * Loads managed teams from the backend and indexes them by tag and member id.
+ * Keeps the previous data if the request fails.
+ */
+async function loadManagedTeams() {
+    const data = await apiFetch(ApiPaths.teamsPath, {
+        showErrorToast: false,
+        timeout: 8000
+    });
+
+    if (!data || !data.success || !Array.isArray(data.teams)) {
+        return false;
+    }
+
+    const nextTeams = data.teams;
+    const nextMembers = new Map();
+    const nextTags = new Map();
+
+    nextTeams.forEach(team => {
+        const tagKey = String(team.tag || '').toUpperCase();
+        if (tagKey) nextTags.set(tagKey, team);
+
+        (team.members || []).forEach(member => {
+            if (member && member.id) {
+                nextMembers.set(String(member.id), team);
+            }
+        });
+    });
+
+    managedTeams = nextTeams;
+    managedTeamsByMemberId = nextMembers;
+    managedTeamsByTag = nextTags;
+    managedTeamsLoaded = true;
+    return true;
+}
+
+/**
+ * Replaces player team tags with the managed team tag (or clears them).
+ * Team membership is authoritative, so legacy season tags are ignored.
+ */
+function applyManagedTeamTags(players) {
+    if (!managedTeamsLoaded || !Array.isArray(players)) return;
+
+    players.forEach(player => {
+        const team = managedTeamsByMemberId.get(String(player.id || '')) || null;
+        player.teamTag = team ? team.tag : '';
+    });
+}
+
+function findManagedTeamByTag(tag) {
+    return managedTeamsByTag.get(String(tag || '').toUpperCase()) || null;
+}
+
+function getManagedTeamForPlayer(playerId) {
+    return managedTeamsByMemberId.get(String(playerId || '')) || null;
 }
 
 /**
@@ -340,8 +405,9 @@ async function displayLeaderboard(data) {
         if (e.target.closest('.player-name-wrapper')) {
             openProfile(e.target.closest('.player-name-wrapper').dataset.playerId);
         }
-        if (e.target.closest('.teamtag')) {
-            openTeam(e.target.closest('.teamtag').dataset.team);
+        const teamCell = e.target.closest('.teamtag');
+        if (teamCell && teamCell.dataset.team) {
+            openTeam(teamCell.dataset.team);
         }
     };
 
@@ -628,8 +694,9 @@ async function displaySimpleLeaderboard(data) {
         if (e.target.closest('.player-name-wrapper')) {
             openProfile(e.target.closest('.player-name-wrapper').dataset.playerId);
         }
-        if (e.target.closest('.teamtag')) {
-            openTeam(e.target.closest('.teamtag').dataset.team);
+        const teamCell = e.target.closest('.teamtag');
+        if (teamCell && teamCell.dataset.team) {
+            openTeam(teamCell.dataset.team);
         }
     });
 
