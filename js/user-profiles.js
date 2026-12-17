@@ -1735,7 +1735,7 @@ function getBadgeIconHtml(icon, style = '', isImage = false, size = 35) {
 function makeTieredBadge(config) {
     const value = Math.max(0, Number(config.value || 0));
     let level = 0;
-    
+
     config.tiers.forEach((tier) => {
         if (value >= tier.threshold) level += 1;
     });

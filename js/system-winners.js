@@ -27,16 +27,16 @@ function displayWinners(data) {
     <div class="winners-wrapper-center">
         <div class="winners-horizontal-container">
             ${orderedPlayers.map(player => {
-                const medalClass = getMedalClass(player.rank);
-                const medalIcon = player.rank === 1 ? 'fa-crown' : 'fa-medal';
-                const avatarSrc = player.permaLink
-                    ? `${ApiPaths.pmcPfpsPath}${player.permaLink}.png`
-                    : (player.profilePicture || 'media/default_avatar.png');
-                const name = escapeHtml(player.name);
-                const displayName = escapeHtml(player.name.length > 15 ? player.name.substring(0, 12) + '...' : player.name);
-                const score = Number(player.totalScore).toFixed(0);
+        const medalClass = getMedalClass(player.rank);
+        const medalIcon = player.rank === 1 ? 'fa-crown' : 'fa-medal';
+        const avatarSrc = player.permaLink
+            ? `${ApiPaths.pmcPfpsPath}${player.permaLink}.png`
+            : (player.profilePicture || 'media/default_avatar.png');
+        const name = escapeHtml(player.name);
+        const displayName = escapeHtml(player.name.length > 15 ? player.name.substring(0, 12) + '...' : player.name);
+        const score = Number(player.totalScore).toFixed(0);
 
-                return `
+        return `
                 <div class="winner-horizontal-card ${medalClass}">
                     <div class="winner-avatar-container">
                         <div class="winner-medal-icon"><i class="fa-solid ${medalIcon}"></i></div>
@@ -53,7 +53,7 @@ function displayWinners(data) {
                     </div>
                 </div>
                 `;
-            }).join('')}
+    }).join('')}
         </div>
     </div>
     `;
