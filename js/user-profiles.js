@@ -4,7 +4,7 @@
 //   ___/ / ____/ / /    / /___/ /___/ ___ |/ /_/ / /___/ _, _/ /_/ / /_/ / ___ |/ _, _/ /_/ /
 //  /____/_/     /_/    /_____/_____/_/  |_/_____/_____/_/ |_/_____/\____/_/  |_/_/ |_/_____/
 
-let ProfileState = {
+const ProfileState = {
     isProfileOpened: false,
     savedScrollPosition: 0,
     targetPlayerElement: null,
@@ -13,8 +13,43 @@ let ProfileState = {
     commentsManager: null,
     friendManager: null,
     tabManager: null,
-    playerHitDefaultRender: 10
+    currentPlayer: null,
+    playerHitDefaultRender: 10,
+    renderToken: 0,
+    closeTimeoutId: null,
+    dropdownAbortController: null,
+    bodyHitsAbortController: null
 };
+
+const PROFILE_THEME_CLASSES = [
+    'theme-dark',
+    'theme-light',
+    'theme-gradient',
+    'theme-default',
+    'theme-redshade',
+    'theme-steelshade',
+    'theme-premium',
+    'theme-winter',
+    'theme-pastel'
+];
+
+const PROFILE_THEMES = new Set(
+    PROFILE_THEME_CLASSES.map((className) => className.replace('theme-', ''))
+);
+
+const TRADER_DISPLAY = [
+    { key: 'PRAPOR', name: 'Prapor', image: 'prapor.png', showMoney: true },
+    { key: 'THERAPIST', name: 'Therapist', image: 'therapist.png', showMoney: true },
+    { key: 'FENCE', name: 'Fence', image: 'fence.png', showMoney: true },
+    { key: 'SKIER', name: 'Skier', image: 'skier.png', showMoney: true },
+    { key: 'PEACEKEEPER', name: 'Peacekeeper', image: 'peacekeeper.png', showMoney: true },
+    { key: 'MECHANIC', name: 'Mechanic', image: 'mechanic.png', showMoney: true },
+    { key: 'RAGMAN', name: 'Ragman', image: 'ragman.png', showMoney: true },
+    { key: 'JAEGER', name: 'Jaeger', image: 'jaeger.png', showMoney: true },
+    { key: 'REF', name: 'Ref', image: 'ref.png', showMoney: true },
+    { key: 'LIGHTKEEPER', name: 'Lightkeeper', image: 'lightkeeper.png', showMoney: true },
+    { key: 'BTR_DRIVER', name: 'BTR Driver', image: 'btr.png', showMoney: false }
+];
 
 // Badges
 let currentProfileBadgeState = null;
@@ -91,13 +126,13 @@ const BREACH_MODIFIER_META = {
     },
     'lower_bp_exp_35': {
         label: 'Hard Learner',
-        description: 'You will immidiately be set to 35 level of current BattlePass (disregarding higher or lower level), but permanently gain 30% less BP EXP.',
+        description: 'You will immediately be set to 35 level of current BattlePass (disregarding higher or lower level), but permanently gain 30% less BP EXP.',
         tone: 'negative',
         icon: 'hard_learner.png'
     },
     'no_daily_cases': {
         label: 'Forgotten',
-        description: 'You will no longer recieve daily cases.',
+        description: 'You will no longer receive daily cases.',
         tone: 'negative',
         icon: 'no_daily.png'
     },
@@ -116,7 +151,7 @@ const BREACH_MODIFIER_META = {
 
     'receieve_200k_bp_exp': {
         label: 'Expertise from Experts',
-        description: 'Recieve +200,000 BattlePass EXP immediately.',
+        description: 'Receive +200,000 BattlePass EXP immediately.',
         tone: 'positive',
         icon: 'expert.png'
     },
@@ -149,31 +184,81 @@ function openProfile(playerId, reOpenProfile = false) {
         return;
     }
 
-    const modal = document.getElementById("playerProfileModal");
-    const modalContent = document.getElementById("modalPlayerInfo");
-    modalContent.innerHTML = "";
-
     if (!playerId || playerId === "0") {
-        showToast(`Couldn't open this profile`, 'error', 8000)
+        showToast(`Couldn't open this profile`, 'error', 8000);
         return;
     }
 
     const player = findPlayer(playerId);
 
     if (!player) {
-        showToast(`Couldn't find player`, 'error', 8000)
+        showToast(`Couldn't find player`, 'error', 8000);
         return;
     }
 
+    const modal = document.getElementById("playerProfileModal");
+    const modalContent = document.getElementById("modalPlayerInfo");
+
+    if (ProfileState.closeTimeoutId) {
+        clearTimeout(ProfileState.closeTimeoutId);
+        ProfileState.closeTimeoutId = null;
+    }
+
+    cleanupProfileManagers();
+    modalContent.innerHTML = "";
+
     window.location.hash = `id=${encodeURIComponent(player.id)}`;
     modal.style.display = "flex";
-    modal.classList.remove('hidden');
+    modal.classList.remove('hidden', 'closing');
     modal.classList.add('active');
 
     window.profileLoader = new ProfileLoader();
     window.profileLoader.show('Opening profile...');
 
+    // Register Escape/close handling immediately so the profile can be closed while it loads
+    setupModalCloseHandlers();
+
     showPublicProfile(modalContent, player);
+}
+
+/**
+ * Stops any background work and listeners owned by the currently rendered profile.
+ * Called before opening another profile and when the profile closes.
+ */
+function cleanupProfileManagers() {
+    // Invalidate any in-flight render so it can't write into the next profile's DOM
+    ProfileState.renderToken++;
+
+    if (ProfileState.statusUpdater) {
+        ProfileState.statusUpdater.stop();
+        ProfileState.statusUpdater = null;
+    }
+
+    if (ProfileState.commentsManager) {
+        ProfileState.commentsManager.destroy();
+        ProfileState.commentsManager = null;
+    }
+
+    if (ProfileState.friendManager) {
+        ProfileState.friendManager.destroy();
+        ProfileState.friendManager = null;
+    }
+
+    ProfileState.tabManager = null;
+    ProfileState.currentPlayer = null;
+    currentProfileBadgeState = null;
+
+    if (ProfileState.dropdownAbortController) {
+        ProfileState.dropdownAbortController.abort();
+        ProfileState.dropdownAbortController = null;
+    }
+
+    if (ProfileState.bodyHitsAbortController) {
+        ProfileState.bodyHitsAbortController.abort();
+        ProfileState.bodyHitsAbortController = null;
+    }
+
+    closeAllBadgesModal();
 }
 
 // #region Public Profile
@@ -184,6 +269,13 @@ function openProfile(playerId, reOpenProfile = false) {
  * @returns {Promise<void>}
  */
 async function showPublicProfile(container, player) {
+    const renderToken = ++ProfileState.renderToken;
+    const isStaleRender = () => renderToken !== ProfileState.renderToken;
+
+    // Reuse the loader created in openProfile when available
+    if (!window.profileLoader) {
+        window.profileLoader = new ProfileLoader();
+    }
 
     // Show loader
     window.profileLoader.setText('Opening profile...');
@@ -200,29 +292,35 @@ async function showPublicProfile(container, player) {
     `;
 
     ProfileState.isProfileOpened = true;
+    ProfileState.currentPlayer = player;
     if (ProfileState.currentHighlightedPlayerId) {
-        const prevPlayer = document.querySelector(`[data-player-id="${ProfileState.currentHighlightedPlayerId}"]`);
+        const prevPlayer = document.querySelector(`[data-player-id="${CSS.escape(ProfileState.currentHighlightedPlayerId)}"]`);
         if (prevPlayer) {
             prevPlayer.classList.remove('highlight-player');
         }
+        ProfileState.currentHighlightedPlayerId = null;
     }
 
     ProfileState.savedScrollPosition = window.scrollY;
-    ProfileState.targetPlayerElement = document.querySelector(`[data-player-id="${player.id}"]`);
+    ProfileState.targetPlayerElement = document.querySelector(`[data-player-id="${CSS.escape(player.id)}"]`);
 
     if (ProfileState.targetPlayerElement) {
         ProfileState.targetPlayerElement.classList.add('highlight-player');
         ProfileState.currentHighlightedPlayerId = player.id;
     }
 
-    window.profileLoader = new ProfileLoader();
     window.profileLoader.setText('Getting customization...');
     const playerDataResponse = await getCustomProfileSettings(player.id);
+
+    if (isStaleRender()) {
+        return;
+    }
+
     const playerData = playerDataResponse?.settings || null;
 
     // Disable rendering of the leaderboard when profile is open
     const leaderboardTable = document.getElementById('leaderboardTable');
-    leaderboardTable.classList.add('hidden');
+    leaderboardTable?.classList.add('hidden');
 
     if (playerData && !player.forbidNameChange) {
         player.profileTheme = playerData.profileTheme ?? 'dark';
@@ -303,11 +401,11 @@ async function showPublicProfile(container, player) {
     let bestWeapon = null;
     player.isUsingStattrack = false;
 
-    // Use trycatch as stattrack_weapons[player.permaLink] might not exist on a player at all
-    // TEMP: Used to indicate recent errors in Stattrack data saving to the profile
+    // stattrack_weapons[player.permaLink] might not exist on a player at all
     try {
-        if (player?.permaLink && player?.stattrack_weapons[player.permaLink]) {
-            bestWeapon = await getBestWeapon(player.stattrack_weapons[player.permaLink]);
+        const stattrackWeapons = player.stattrack_weapons?.[player.permaLink];
+        if (player.permaLink && stattrackWeapons) {
+            bestWeapon = await getBestWeapon(stattrackWeapons);
             if (bestWeapon) {
                 player.isUsingStattrack = true;
             }
@@ -316,34 +414,33 @@ async function showPublicProfile(container, player) {
         player.isUsingStattrack = false;
     }
 
-    // Profile Theme
-    const profileModal = document.querySelector(".profile-modal-content");
-    profileModal.classList.remove(
-        "theme-dark",
-        "theme-light",
-        "theme-gradient",
-        "theme-default",
-        "theme-redshade",
-        "theme-steelshade",
-        "theme-premium",
-        "theme-winter",
-        "theme-pastel"
-    );
-
-    const theme = player.profileTheme?.toLowerCase() || 'default';
-
-    if (isPremium(player) && theme === 'premium') {
-        profileModal.classList.add('theme-premium');
-    } else if (!isPremium(player) && theme === 'premium') {
-        profileModal.classList.add(`theme-dark`);
-    } else {
-        profileModal.classList.add(`theme-${theme}`);
+    if (isStaleRender()) {
+        return;
     }
 
+    // Profile Theme
+    const profileModal = container.closest('.profile-modal-content') || document.querySelector(".profile-modal-content");
+    profileModal?.classList.remove(...PROFILE_THEME_CLASSES);
+
+    const requestedTheme = String(player.profileTheme || 'default').toLowerCase();
+    const theme = PROFILE_THEMES.has(requestedTheme) ? requestedTheme : 'default';
+    const resolvedTheme = theme === 'premium' && !isPremium(player) ? 'dark' : theme;
+    profileModal?.classList.add(`theme-${resolvedTheme}`);
+
     // About me
-    const aboutText = player.profileAboutMe
-        ? player.profileAboutMe
-        : ``;
+    const aboutText = player.profileAboutMe ? escapeHtml(player.profileAboutMe) : '';
+
+    // Safe number formatting helper
+    const formatPercent = (value) => {
+        const numeric = Number(value);
+        return `${Number.isFinite(numeric) ? numeric : 0}%`;
+    };
+    const bestWeaponName = bestWeapon?.name || 'Unknown Weapon';
+    const bestWeaponExp = bestWeapon?.currentExp || 0;
+    const bestWeaponNextExp = bestWeapon?.nextLevelExp || 0;
+    const bestWeaponProgress = bestWeaponNextExp > 0
+        ? Math.max(0, Math.min((bestWeaponExp / bestWeaponNextExp) * 100, 100))
+        : 0;
 
     // Is player online?
     const playerStatus = heartbeatMonitor.getPlayerStatus(player.id);
@@ -362,6 +459,9 @@ async function showPublicProfile(container, player) {
 
     // Get latest achievement
     const latestAchievement = await processPlayerAchievements(player);
+    if (isStaleRender()) {
+        return;
+    }
 
     // Render name
     const name = renderUsernameHTML(player, true);
@@ -382,18 +482,18 @@ async function showPublicProfile(container, player) {
     const template = html`
         <!-- left column -->
         <img src="media/rewards/other/cat.gif" class="kittyrew" id="catrew" alt="" />
-        <button id="closeButton" class="main-button close-profile-button">&times;</button>
+        <button id="closeButton" type="button" class="main-button close-profile-button" aria-label="Close profile" title="Close profile">&times;</button>
         <div class="left-column">
             <div class="user-main-card profile-section" id="main-profile-card">
                 <!-- pfp + PMC Level -->
                 <div class="card-left">
                     <div class="pfp">
-                        <img src="${player.customPfp ? player.customPfp : player.profilePicture}" class="player-avatar" id="profile-avatar" alt="${escapeHtml(player.name)}" onerror="this.src='media/default_avatar.png';" />
+                        <img src="${escapeHtml(player.customPfp || player.profilePicture || 'media/default_avatar.png')}" class="player-avatar" id="profile-avatar" alt="${escapeHtml(player.name)}" onerror="this.src='media/default_avatar.png';" />
                         ${profileSideHTML ? `<div class="pmc-side-wrapper">${profileSideHTML}</div>` : ''}
                     </div>
                     <div class="level-badges">
-                        ${player.pmcLevel ? `<div class="level-badge pmc">PMC Lvl. ${player.pmcLevel}</div>` : ''}
-                        ${player.scavLevel ? `<div class="level-badge scav">SCAV Lvl. ${player.scavLevel}</div>` : ''}
+                        ${player.pmcLevel ? `<div class="level-badge pmc">PMC Lvl. ${formatInt(player.pmcLevel)}</div>` : ''}
+                        ${player.scavLevel ? `<div class="level-badge scav">SCAV Lvl. ${formatInt(player.scavLevel)}</div>` : ''}
                         ${escapeHtml(player.discordUser) ? `<div class="level-badge discord"><i class="fa-brands fa-discord"></i> ${escapeHtml(player.discordUser)}</div>` : ''}
                     </div>
                 </div>
@@ -411,7 +511,7 @@ async function showPublicProfile(container, player) {
                             ${lastGame}
                         </div>
                         <div class="registration-info">
-                            <div class="register-date-trigger" id="registrationTrigger">
+                            <div class="register-date-trigger" id="registrationTrigger" role="button" tabindex="0" aria-expanded="false" aria-controls="registrationDropdown">
                                 <i class="fa-regular fa-calendar"></i>
                                 <span>Joined: ${regDate}</span>
                                 <i class="fa-solid fa-chevron-down info-chevron" id="chevronIcon"></i>
@@ -462,7 +562,7 @@ async function showPublicProfile(container, player) {
                                             <i class="fa-solid fa-link"></i>
                                             <span>PermaLink:</span>
                                         </div>
-                                        <div class="info-value">${player.permaLink}</div>
+                                        <div class="info-value">${escapeHtml(player.permaLink || 'N/A')}</div>
                                     </div>
                                     <div class="info-item">
                                         <div class="info-label">
@@ -503,7 +603,7 @@ async function showPublicProfile(container, player) {
             `<div class="player-overview player-breaches">
                         <div class="breaches-mini">
                             <div class="showcase-mini-header">
-                                <span class="showcase-title">Breach Modifiers</span>
+                                <span class="showcase-title">Kord Breach Perks</span>
                                 <img class="breaches-banner" src="/media/cord_breach/banner.jpg" alt="" aria-hidden="true">
                             </div>
                             <div class="breaches-items-mini">
@@ -529,11 +629,11 @@ async function showPublicProfile(container, player) {
                         <div class="stat-name">K/D</div>
                     </div>
                     <div class="stat-item">
-                        <div class="stat-value">${player.survivalRate + '%' || '0%'}</div>
+                        <div class="stat-value">${formatPercent(player.survivalRate)}</div>
                         <div class="stat-name">SR</div>
                     </div>
                     <div class="stat-item">
-                        <div class="stat-value">${player.pmcRaids || '0'}</div>
+                        <div class="stat-value">${formatInt(player.pmcRaids)}</div>
                         <div class="stat-name">Raids</div>
                     </div>
                     <div class="stat-item">
@@ -549,11 +649,11 @@ async function showPublicProfile(container, player) {
                         <div class="stat-name">K/D</div>
                     </div>
                     <div class="stat-item">
-                        <div class="stat-value">${player.scavSurvivalRate + '%' || '0%'}</div>
+                        <div class="stat-value">${formatPercent(player.scavSurvivalRate)}</div>
                         <div class="stat-name">SR</div>
                     </div>
                     <div class="stat-item">
-                        <div class="stat-value">${player.scavRaids || '0'}</div>
+                        <div class="stat-value">${formatInt(player.scavRaids)}</div>
                         <div class="stat-name">Raids</div>
                     </div>
                     <div class="stat-item">
@@ -569,22 +669,26 @@ async function showPublicProfile(container, player) {
                                 <div class="showcase-mini-header">
                                     <span class="showcase-title">Showcase</span>
                                 </div>
-                                <div class="showcase-items-mini"> 
-                                    ${Object.values(player.showcase || {}).filter(item => item !== null && item !== undefined && item.item_id).map(item => ` 
-                                        <div class="showcase-item-mini" data-rarity="${item.rarity}" data-item-name="${escapeHtml(item.name)}">
-                                            <div class="rarity-badge ${item.rarity}">
-                                                <span class="rarity-text">${item.rarity.toUpperCase()}</span>
+                                <div class="showcase-items-mini">
+                                    ${Object.values(player.showcase || {}).filter(item => item?.item_id).map(item => {
+                                        const rarity = String(item.rarity || 'common').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                                        const iconPath = String(item.icon_path || '').replace(/^\/\.\.\//, '/');
+                                        return `
+                                        <div class="showcase-item-mini" data-rarity="${rarity}" data-item-name="${escapeHtml(item.name)}">
+                                            <div class="rarity-badge ${rarity}">
+                                                <span class="rarity-text">${escapeHtml(rarity.toUpperCase())}</span>
                                             </div>
                                             <div class="item-mini-icon">
-                                                <img src="${item.icon_path.replace(/^\/\.\.\//, '/')}" alt="${escapeHtml(item.name)}">
+                                                <img src="${escapeHtml(iconPath)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async">
                                                 <div class="item-mini-glow"></div>
                                             </div>
                                             <div class="item-mini-tooltip">
                                                 <span class="item-mini-name">${escapeHtml(item.name)}</span>
-                                                <span class="item-mini-price">${item.base_price.toLocaleString()} LC</span>
+                                                <span class="item-mini-price">${formatInt(item.base_price)} LC</span>
                                             </div>
-                                        </div> 
-                                    `).join('')}
+                                        </div>
+                                    `;
+                                    }).join('')}
                                 </div>
                             </div>
                         </div>`
@@ -592,7 +696,7 @@ async function showPublicProfile(container, player) {
 
                 <div class="badges">${badgesHTML}</div>
             </div>
-            
+
             <div class="battlepass-level profile-section">
                 <h3>Leaderboard Rank</h3>
                 <div class="rank-display-wrapper${rank.isLegendary ? ' legendary' : ''}" id="playerRankDisplay">
@@ -630,7 +734,7 @@ async function showPublicProfile(container, player) {
                         </div>
                         <div class="rank-detail-item">
                             <span class="rank-detail-label">Rating</span>
-                            <span class="rank-detail-value" style="color: ${rank.textColor};">${playerRating.toLocaleString()}</span>
+                            <span class="rank-detail-value" style="color: ${rank.textColor};">${formatInt(playerRating)}</span>
                         </div>
                     </div>
                 </div>
@@ -726,42 +830,42 @@ async function showPublicProfile(container, player) {
                             <div class="stats-grid">
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${player.currentWinstreak.toLocaleString()} <div class="stat-trend" id="trend-winstreak"></div></div>
+                                        <div class="stat-value">${formatInt(player.currentWinstreak)} <div class="stat-trend" id="trend-winstreak"></div></div>
                                     </div>
                                     <div class="stat-label">Current Raid Streak</div>
                                     <div class="stat-comparison" id="compare-winstreak"></div>
                                 </div>
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${player.longestShot.toLocaleString()}m <div class="stat-trend" id="trend-longestShot"></div></div>
+                                        <div class="stat-value">${formatInt(player.longestShot)}m <div class="stat-trend" id="trend-longestShot"></div></div>
                                     </div>
                                     <div class="stat-label">Longest Shot</div>
                                     <div class="stat-comparison" id="compare-longestShot"></div>
                                 </div>
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${player.pmcKills.toLocaleString()} <div class="stat-trend" id="trend-pmcKills"></div></div>
+                                        <div class="stat-value">${formatInt(player.pmcKills)} <div class="stat-trend" id="trend-pmcKills"></div></div>
                                     </div>
                                     <div class="stat-label">PMC Kills</div>
                                     <div class="stat-comparison" id="compare-pmcKills"></div>
                                 </div>
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${player.scavsKilled.toLocaleString()} <div class="stat-trend" id="trend-scavsKilled"></div></div>
+                                        <div class="stat-value">${formatInt(player.scavsKilled)} <div class="stat-trend" id="trend-scavsKilled"></div></div>
                                     </div>
                                     <div class="stat-label">SCAV Kills</div>
                                     <div class="stat-comparison" id="compare-scavsKilled"></div>
                                 </div>
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${player.bossesKilled.toLocaleString()} <div class="stat-trend" id="trend-bossesKilled"></div></div>
+                                        <div class="stat-value">${formatInt(player.bossesKilled)} <div class="stat-trend" id="trend-bossesKilled"></div></div>
                                     </div>
                                     <div class="stat-label">Boss Kills</div>
                                     <div class="stat-comparison" id="compare-bossesKilled"></div>
                                 </div>
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${player.damage.toLocaleString()} <div class="stat-trend" id="trend-damage"></div></div>
+                                        <div class="stat-value">${formatInt(player.damage)} <div class="stat-trend" id="trend-damage"></div></div>
                                     </div>
                                     <div class="stat-label">Dmg Dealt</div>
                                     <div class="stat-comparison" id="compare-damage"></div>
@@ -867,12 +971,12 @@ async function showPublicProfile(container, player) {
                         </div>
                     </div>
                     ` : ``}
-                    
+
                     <div class="weapon-profile-display ${!player?.isUsingStattrack ? 'glass-disabled' : ''}">
                         <!-- Weapon Image with Stats Overlay -->
                         <div class="weapon-profile-image-wrapper">
                         <div class="weapon-profile-name">
-                                ${bestWeapon?.name || 'Unknown Weapon'}
+                                ${escapeHtml(bestWeaponName)}
                         </div>
                         <!-- Weapon Stats Overlay -->
                         <div class="weapon-stats-overlay">
@@ -899,15 +1003,11 @@ async function showPublicProfile(container, player) {
                                 </div>
                             </div>
                         </div>
-                        
-                            <img src="media/weapon_icons/${bestWeapon?.name}.webp" 
-                                alt="${bestWeapon?.name}" 
-                                class="weapon-profile-icon" 
+
+                            <img src="${bestWeapon?.name ? `media/weapon_icons/${encodeURIComponent(bestWeapon.name)}.webp` : 'media/default_weapon_icon.png'}"
+                                alt="${escapeHtml(bestWeaponName)}"
+                                class="weapon-profile-icon"
                                 onerror="this.src='media/default_weapon_icon.png';" />
-                            <!-- Level Badge -->
-                            <div class="weapon-level-badge">
-                                LVL ${bestWeapon?.masteryLevel || 0}
-                            </div>
                         </div>
                     </div>
                     <!-- Weapon Info -->
@@ -920,7 +1020,7 @@ async function showPublicProfile(container, player) {
                                 <span class="mastery-level">${bestWeapon?.masteryLevel || 0}</span>
                             </div>
                             <div class="exp-bar">
-                                <div class="exp-progress" style="width: ${Math.min((bestWeapon?.currentExp / bestWeapon?.nextLevelExp) * 100 || 0, 100)}%;"></div>
+                                <div class="exp-progress" style="width: ${bestWeaponProgress}%;"></div>
                             </div>
                             <div class="exp-numbers">
                                 <span class="current-exp">${bestWeapon?.currentExp || 0}</span>
@@ -941,111 +1041,36 @@ async function showPublicProfile(container, player) {
                 <h3>Standings</h3>
                 <div class="standing-container" id="standing-container">
                     <div class="trader-grid">
-                        <div class="trader-card" data-unlocked="${player.traderInfo.PRAPOR.unlocked}">
+                        ${TRADER_DISPLAY.map((trader) => {
+                            const info = player.traderInfo?.[trader.key];
+                            const unlocked = !!info?.unlocked;
+                            const standing = Number(info?.standing ?? 0);
+                            const loyalty = Number.isFinite(standing) ? Number(standing.toFixed(2)) : 0;
+                            const salesSum = Number(info?.salesSum ?? 0);
+                            return `
+                        <div class="trader-card" data-unlocked="${unlocked}">
                             <div class="trader-image-container">
-                                <img src="media/traders/prapor.png" alt="Prapor" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.PRAPOR.unlocked ? 'block' : 'none'};">🔒</div>
+                                <img src="media/traders/${trader.image}" alt="${trader.name}" class="trader-image" loading="lazy" decoding="async" />
+                                <div class="trader-lock" style="display: ${unlocked ? 'none' : 'block'};">🔒</div>
                             </div>
-                            <div class="trader-name">Prapor</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.PRAPOR.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.PRAPOR.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.THERAPIST.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/therapist.png" alt="Therapist" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.THERAPIST.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Therapist</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.THERAPIST.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.THERAPIST.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.FENCE.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/fence.png" alt="Fence" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.FENCE.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Fence</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.FENCE.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.FENCE.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.SKIER.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/skier.png" alt="Skier" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.SKIER.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Skier</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.SKIER.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.SKIER.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.PEACEKEEPER.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/peacekeeper.png" alt="Peacekeeper" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.PEACEKEEPER.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Peacekeeper</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.PEACEKEEPER.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.PEACEKEEPER.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.MECHANIC.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/mechanic.png" alt="Mechanic" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.MECHANIC.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Mechanic</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.MECHANIC.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.MECHANIC.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.RAGMAN.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/ragman.png" alt="Ragman" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.RAGMAN.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Ragman</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.RAGMAN.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.RAGMAN.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.JAEGER.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/jaeger.png" alt="Jaeger" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.JAEGER.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Jaeger</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.JAEGER.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.JAEGER.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.REF.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/ref.png" alt="Ref" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.REF.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Ref</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.REF.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.REF.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.LIGHTKEEPER.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/lightkeeper.png" alt="Lightkeeper" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.LIGHTKEEPER.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">Lightkeeper</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.LIGHTKEEPER.standing.toFixed(2)) : 0}</div>
-                            <div class="trader-standing">Money Traded: ${player.traderInfo ? formatSalesNum(Number(player.traderInfo.LIGHTKEEPER.salesSum)) : 0}</div>
-                        </div>
-                        <div class="trader-card" data-unlocked="${player.traderInfo.BTR_DRIVER.unlocked}">
-                            <div class="trader-image-container">
-                                <img src="media/traders/btr.png" alt="BTR Driver" class="trader-image" />
-                                <div class="trader-lock" style="display: ${!player.traderInfo.BTR_DRIVER.unlocked ? 'block' : 'none'};">🔒</div>
-                            </div>
-                            <div class="trader-name">BTR Driver</div>
-                            <div class="trader-standing">Loyalty: ${player.traderInfo ? Number(player.traderInfo.BTR_DRIVER.standing.toFixed(2)) : 0}</div>
-                        </div>
+                            <div class="trader-name">${trader.name}</div>
+                            <div class="trader-standing">Loyalty: ${loyalty}</div>
+                            ${trader.showMoney ? `<div class="trader-standing">Money Traded: ${formatSalesNum(Number.isFinite(salesSum) ? salesSum : 0)}</div>` : ''}
+                        </div>`;
+                        }).join('')}
                     </div>
                 </div>
             </div>
         </div>
     `;
 
+    if (isStaleRender()) {
+        return;
+    }
+
     container.innerHTML = template;
+
+    const containerIsLive = () => !isStaleRender() && container.isConnected;
 
     //battlepass-calculator.js
     initHOF(player, bestWeapon);
@@ -1077,6 +1102,10 @@ async function showPublicProfile(container, player) {
     window.profileLoader.setText('Getting Player Image...');
     await loadAndCropPlayerImage(player);
 
+    if (!containerIsLive()) {
+        return;
+    }
+
     // Render stats and init the profile
     // Skip this if player is not using Stattrack
     window.profileLoader.setText('Processing Profile Data...');
@@ -1086,8 +1115,12 @@ async function showPublicProfile(container, player) {
 
     await processPlayerAchievements(player, {
         renderAll: true,
-        container: document.getElementById('achievements-container')
+        container: container.querySelector('#achievements-container')
     });
+
+    if (!containerIsLive()) {
+        return;
+    }
 
     //user-quests.js
     loadQuestData(player.completed_quests);
@@ -1096,16 +1129,29 @@ async function showPublicProfile(container, player) {
     ProfileState.friendManager = new FriendManager();
     await ProfileState.friendManager.init(player);
 
+    if (!containerIsLive()) {
+        return;
+    }
+
     // Equipment displayer user-community.js
     const equipmentDisplay = new PlayerEquipmentDisplay(player.id);
-    const viewmodelContainer = document.querySelector('.playermodel-image');
+    const viewmodelContainer = container.querySelector('.playermodel-image');
     if (viewmodelContainer) {
         try {
             const overlay = await equipmentDisplay.createViewModelOverlay();
-            viewmodelContainer.appendChild(overlay);
+            if (!containerIsLive()) {
+                return;
+            }
+            if (overlay) {
+                viewmodelContainer.appendChild(overlay);
+            }
         } catch (error) {
             console.error('Failed to load equipment display:', error);
         }
+    }
+
+    if (!containerIsLive()) {
+        return;
     }
 
     window.profileLoader.setText('Done!');
@@ -1118,29 +1164,50 @@ async function showPublicProfile(container, player) {
 }
 //#endregion
 
+/**
+ * Formats a numeric value as a localized integer string, falling back to "0".
+ * @param {*} value
+ * @returns {string}
+ */
+function formatInt(value) {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? numeric.toLocaleString() : '0';
+}
+
 // #region Body Hits
+const BODY_HIT_LABELS = ['head', 'chest', 'stomach', 'arms', 'legs'];
+const BODY_PART_KEYS = ['head', 'chest', 'stomach', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'];
+const BODY_PART_SELECTORS = {
+    head: '.body-head',
+    chest: '.body-chest',
+    stomach: '.body-stomach',
+    arms: '.body-arms',
+    legs: '.body-legs'
+};
+
 function updateBodyHitsVisualization(totalHits, raidCount = 10) {
-    if (!totalHits || typeof totalHits !== 'object') {
-        console.error('Invalid totalHits data:', totalHits);
-        return;
-    }
+    const scope = document.getElementById('modalPlayerInfo') || document;
+    const hitsData = totalHits && typeof totalHits === 'object' ? totalHits : {};
 
     const groupedHits = {
-        head: totalHits.head || 0,
-        chest: totalHits.chest || 0,
-        stomach: totalHits.stomach || 0,
-        arms: (totalHits.leftArm || 0) + (totalHits.rightArm || 0),
-        legs: (totalHits.leftLeg || 0) + (totalHits.rightLeg || 0)
+        head: Number(hitsData.head) || 0,
+        chest: Number(hitsData.chest) || 0,
+        stomach: Number(hitsData.stomach) || 0,
+        arms: (Number(hitsData.leftArm) || 0) + (Number(hitsData.rightArm) || 0),
+        legs: (Number(hitsData.leftLeg) || 0) + (Number(hitsData.rightLeg) || 0)
     };
 
     const totalAllHits = Object.values(groupedHits).reduce((sum, hits) => sum + hits, 0);
     const maxHits = Math.max(...Object.values(groupedHits));
+    const hitPercElements = scope.querySelectorAll('.hit-perc');
+    const avgElement = scope.querySelector('.avg-headshots span');
 
-    // No hits?
     if (totalAllHits === 0) {
-        document.querySelectorAll('.hit-perc').forEach((element, index) => {
-            const hitParts = ['head', 'chest', 'arms', 'stomach', 'legs'];
-            element.innerHTML = `${capitalize(hitParts[index])}: 0% of Hits - <span>0 Hits</span> (${raidCount} raids)`;
+        hitPercElements.forEach((element, index) => {
+            const part = BODY_HIT_LABELS[index];
+            if (!part) return;
+
+            element.innerHTML = `${capitalize(part)}: 0% of Hits - <span>0 Hits</span> (${raidCount} raids)`;
             Object.assign(element.style, {
                 color: '#666',
                 opacity: '0.5',
@@ -1149,10 +1216,8 @@ function updateBodyHitsVisualization(totalHits, raidCount = 10) {
             });
         });
 
-        const bodyElements = ['head', 'chest', 'arms', 'stomach', 'legs'];
-        bodyElements.forEach(part => {
-            const selector = `.body-${part}`;
-            const element = document.querySelector(selector);
+        Object.entries(BODY_PART_SELECTORS).forEach(([, selector]) => {
+            const element = scope.querySelector(selector);
             if (element) {
                 Object.assign(element.style, {
                     fill: '#808080ff',
@@ -1161,7 +1226,6 @@ function updateBodyHitsVisualization(totalHits, raidCount = 10) {
             }
         });
 
-        const avgElement = document.querySelector('.avg-headshots span');
         if (avgElement) {
             avgElement.textContent = `Avg. Headshot % Last ${raidCount} Games: 0%`;
         }
@@ -1178,17 +1242,17 @@ function updateBodyHitsVisualization(totalHits, raidCount = 10) {
         };
     };
 
-    // Text update
-    const hitParts = ['head', 'chest', 'arms', 'stomach', 'legs'];
-    document.querySelectorAll('.hit-perc').forEach((element, index) => {
-        const part = hitParts[index];
+    // Text update (order must match the .hit-perc elements: head, chest, stomach, arms, legs)
+    hitPercElements.forEach((element, index) => {
+        const part = BODY_HIT_LABELS[index];
+        if (!part) return;
+
         const hits = groupedHits[part] || 0;
-        const percentage = totalAllHits > 0 ? (hits / totalAllHits * 100).toFixed(1) : '0.0';
-
-        element.innerHTML = `${capitalize(part)}: ${percentage}% of Hits - <span>${hits} Hits</span>`;
-
+        const percentage = (hits / totalAllHits * 100).toFixed(1);
         const intensity = maxHits > 0 ? hits / maxHits : 0;
         const styles = getColorStyle(hits, maxHits);
+
+        element.innerHTML = `${capitalize(part)}: ${percentage}% of Hits - <span>${hits} Hits</span>`;
 
         Object.assign(element.style, {
             color: styles.color,
@@ -1198,16 +1262,8 @@ function updateBodyHitsVisualization(totalHits, raidCount = 10) {
         });
     });
 
-    const bodyElements = {
-        'head': '.body-head',
-        'chest': '.body-chest',
-        'arms': '.body-arms',
-        'stomach': '.body-stomach',
-        'legs': '.body-legs'
-    };
-
-    Object.entries(bodyElements).forEach(([part, selector]) => {
-        const element = document.querySelector(selector);
+    Object.entries(BODY_PART_SELECTORS).forEach(([part, selector]) => {
+        const element = scope.querySelector(selector);
         if (!element) return;
 
         const hits = groupedHits[part] || 0;
@@ -1226,16 +1282,16 @@ function updateBodyHitsVisualization(totalHits, raidCount = 10) {
         }
     });
 
-    const headshotPercentage = totalAllHits > 0
-        ? (groupedHits.head / totalAllHits * 100).toFixed(1)
-        : '0.0';
-
-    const avgElement = document.querySelector('.avg-headshots span');
     if (avgElement) {
+        const headshotPercentage = (groupedHits.head / totalAllHits * 100).toFixed(1);
         avgElement.textContent = `Avg. Headshot % Last ${raidCount} Games: ${headshotPercentage}%`;
     }
 }
 
+/**
+ * Collects body part hits from the most recent raids that actually recorded hits.
+ * @returns {{totalHits: Object, collectedCount: number}}
+ */
 function collectHitsFromRaidHistory(raids, limit = 10) {
     const totalHits = {
         head: 0,
@@ -1247,102 +1303,80 @@ function collectHitsFromRaidHistory(raids, limit = 10) {
         rightLeg: 0
     };
 
-    // Go through the raids, first earliest
-    // Prevent from an infinite looping over loading the hits with maxAttempts
     let collectedCount = 0;
-    let skippedCount = 0;
-    const maxAttempts = raids.length * 2;
 
-    for (let i = raids.length - 1; i >= 0 && collectedCount < limit && i >= -maxAttempts; i--) {
-        const raid = raids[i];
+    // Newest raids are at the end of the array; walk backwards until we collected `limit` raids with hits.
+    for (let i = raids.length - 1; i >= 0 && collectedCount < limit; i--) {
+        const hits = raids[i]?.lastRaidBodyPartHits;
+        if (!hits || typeof hits !== 'object') continue;
 
-        // Has any hits in raid?
-        if (raid.lastRaidBodyPartHits && typeof raid.lastRaidBodyPartHits === 'object') {
-            const hits = raid.lastRaidBodyPartHits;
+        const hasHits = BODY_PART_KEYS.some(key => Number(hits[key]) > 0);
+        if (!hasHits) continue;
 
-            // At least one?
-            const hasHits = Object.values(hits).some(value => value > 0);
-
-            if (hasHits) {
-                totalHits.head += hits.head || 0;
-                totalHits.chest += hits.chest || 0;
-                totalHits.stomach += hits.stomach || 0;
-                totalHits.leftArm += hits.leftArm || 0;
-                totalHits.rightArm += hits.rightArm || 0;
-                totalHits.leftLeg += hits.leftLeg || 0;
-                totalHits.rightLeg += hits.rightLeg || 0;
-                collectedCount++;
-            } else {
-                skippedCount++;
-            }
-        } else {
-            skippedCount++;
-        }
+        BODY_PART_KEYS.forEach((key) => {
+            totalHits[key] += Number(hits[key]) || 0;
+        });
+        collectedCount++;
     }
 
-    return totalHits;
+    return { totalHits, collectedCount };
 }
 
 function updateBodyHitsFromRaidHistory(raids, limit = 10) {
-    if (!raids || raids.length === 0) {
-        console.warn('No raid history available');
+    if (!Array.isArray(raids) || raids.length === 0) {
         updateBodyHitsVisualization(null, 0);
         return;
     }
 
-    const totalHits = collectHitsFromRaidHistory(raids, limit);
-
-    const totalHitsSum = Object.values(totalHits).reduce((sum, hits) => sum + hits, 0);
-    let actualRaidCount = 0;
-
-    if (totalHitsSum > 0) {
-        let foundCount = 0;
-        for (let i = raids.length - 1; i >= 0 && foundCount < limit; i--) {
-            const raid = raids[i];
-            if (raid.lastRaidBodyPartHits && typeof raid.lastRaidBodyPartHits === 'object') {
-                const hasHits = Object.values(raid.lastRaidBodyPartHits).some(value => value > 0);
-                if (hasHits) {
-                    foundCount++;
-                }
-            }
-        }
-        actualRaidCount = foundCount || limit;
-    } else {
-        actualRaidCount = 0;
-    }
-
-    // If we found less than required, show what we got
-    const displayRaidCount = actualRaidCount > 0 ? actualRaidCount : Math.min(raids.length, limit);
+    const { totalHits, collectedCount } = collectHitsFromRaidHistory(raids, limit);
+    const displayRaidCount = collectedCount > 0 ? collectedCount : Math.min(raids.length, limit);
 
     updateBodyHitsVisualization(totalHits, displayRaidCount);
 }
 
-function initBodyHitsSelector() {
-    const buttons = document.querySelectorAll('.count-btn');
+function initBodyHitsSelector(container = document.getElementById('modalPlayerInfo')) {
+    ProfileState.playerHitDefaultRender = 10;
 
-    buttons.forEach(button => {
-        button.removeEventListener('click', handleCountSelect);
-        button.addEventListener('click', handleCountSelect);
+    const selector = (container || document).querySelector('.hits-raid-count-selector');
+    if (!selector) return;
+
+    selector.querySelectorAll('.count-btn').forEach((btn) => {
+        const isActive = btn.dataset.count === '10';
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+    });
+
+    if (ProfileState.bodyHitsAbortController) {
+        ProfileState.bodyHitsAbortController.abort();
+    }
+    ProfileState.bodyHitsAbortController = new AbortController();
+
+    selector.addEventListener('click', handleCountSelect, {
+        signal: ProfileState.bodyHitsAbortController.signal
     });
 }
 
 function handleCountSelect(event) {
-    const button = event.currentTarget;
-    const count = button.dataset.count;
+    const button = event.target.closest('.count-btn');
+    if (!button) return;
 
-    document.querySelectorAll('.count-btn').forEach(btn => {
-        btn.classList.remove('active');
+    const selector = button.closest('.hits-raid-count-selector');
+    selector?.querySelectorAll('.count-btn').forEach((btn) => {
+        const isActive = btn === button;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
     });
 
-    button.classList.add('active');
+    const count = button.dataset.count;
+    const raids = typeof allRaids !== 'undefined' && Array.isArray(allRaids) ? allRaids : [];
 
     if (count === 'all') {
-        ProfileState.playerHitDefaultRender = allRaids.length;
+        ProfileState.playerHitDefaultRender = raids.length;
     } else {
-        ProfileState.playerHitDefaultRender = parseInt(count, 10);
+        ProfileState.playerHitDefaultRender = parseInt(count, 10) || 10;
     }
 
-    updateBodyHitsFromRaidHistory(allRaids, ProfileState.playerHitDefaultRender);
+    updateBodyHitsFromRaidHistory(raids, ProfileState.playerHitDefaultRender);
 }
 
 // #endregion
@@ -1350,88 +1384,86 @@ function handleCountSelect(event) {
 // #region Weapons Render
 async function renderWeaponList(playerId, modWeaponStats) {
     const weaponsContainer = document.getElementById('weapons-container');
-    weaponsContainer.innerHTML = '';
+    if (!weaponsContainer) return;
 
-    const playerWeapons = modWeaponStats[playerId] || {};
+    const playerWeapons = modWeaponStats?.[playerId] || {};
 
-    if (Object.keys(playerWeapons).length === 0) {
+    const sortedWeapons = Object.entries(playerWeapons)
+        .filter(([, weaponData]) => (weaponData?.stats?.kills || 0) > 0)
+        .sort((a, b) => (b[1].stats?.kills || 0) - (a[1].stats?.kills || 0));
+
+    if (sortedWeapons.length === 0) {
+        weaponsContainer.innerHTML = '';
         weaponsContainer.style.display = 'none';
         return;
     }
 
-    const sortedWeapons = Object.entries(playerWeapons)
-        .filter(([_, weaponData]) => weaponData.stats?.kills > 0)
-        .sort((a, b) => (b[1].stats?.kills || 0) - (a[1].stats?.kills || 0));
-
-    const weaponList = document.createElement('ul');
-    weaponList.className = 'weapon-list';
-
-    sortedWeapons.forEach(([weaponName, weaponData], index) => {
+    const weaponItemsHTML = sortedWeapons.map(([weaponName, weaponData]) => {
         // Clean weapon names from stars
         const cleanWeaponName = cleanWeaponNameFunc(weaponName);
+        const safeWeaponName = escapeHtml(cleanWeaponName);
+        const iconUrl = cleanWeaponName
+            ? `media/weapon_icons/${encodeURIComponent(cleanWeaponName)}.webp`
+            : 'media/default_weapon_icon.png';
 
         const kills = weaponData.stats?.kills || 0;
         const shotsFired = weaponData.stats?.totalShots || 0;
         const timesLost = weaponData.stats?.timesLost || 0;
         const headshots = weaponData.stats?.headshots || 0;
         const accuracy = shotsFired > 0 ? ((kills / shotsFired) * 100).toFixed(1) + '%' : '0%';
-
-        const weaponItem = document.createElement('li');
-        weaponItem.className = 'weapon-item';
-
         const headshotPrc = calculateHeadshotPercent(headshots, kills);
 
-        weaponItem.innerHTML = `
-            <div class="weapon-card">
-                <div class="weapon-card-header">
-                    <h4 class="profile-weapon-name" title="${cleanWeaponName}">${cleanWeaponName}</h4>
-                    <span class="weapon-kills-badge">${kills} <span class="badge-label">kills</span></span>
-                </div>
-                
-                <div class="weapon-card-body">
-                    <div class="weapon-icon-container">
-                        <img src="media/weapon_icons/${cleanWeaponName}.webp" 
-                            alt="${cleanWeaponName}" 
-                            class="profile-weapon-icon"
-                            loading="lazy"
-                            onerror="this.src='media/default_weapon_icon.png';" />
+        return `
+            <li class="weapon-item">
+                <div class="weapon-card">
+                    <div class="weapon-card-header">
+                        <h4 class="profile-weapon-name" title="${safeWeaponName}">${safeWeaponName}</h4>
+                        <span class="weapon-kills-badge">${formatInt(kills)} <span class="badge-label">kills</span></span>
                     </div>
-                    
-                    <div class="weapon-stats-grid">
-                        <div class="profile-wpn-stat-item" title="Shots fired">
-                            <span class="profile-wpn-stat-value">${formatSalesNum(shotsFired)}</span>
-                            <span class="profile-wpn-stat-label">shots</span>
-                        </div>
-                        <div class="profile-wpn-stat-item" title="Accuracy">
-                            <span class="profile-wpn-stat-value">${accuracy}</span>
-                            <span class="profile-wpn-stat-label">acc</span>
-                        </div>
-                        <div class="profile-wpn-stat-item" title="Headshots">
-                            <span class="profile-wpn-stat-value">${headshots}</span>
-                            <span class="profile-wpn-stat-label">hs</span>
-                        </div>
-                        <div class="profile-wpn-stat-item" title="Times lost">
-                            <span class="profile-wpn-stat-value">${timesLost}</span>
-                            <span class="profile-wpn-stat-label">lost</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="weapon-micro-stats">
-                    <div class="weapon-micro-stats-row">
-                        <span class="weapon-micro-stats-label">Headshot Rate</span>
-                        <span class="weapon-micro-stats-value">${headshotPrc}%</span>
-                    </div>
-                    <div class="weapon-micro-stats-track">
-                        <div class="progress-bar" style="width: ${headshotPrc}%"></div>
-                    </div>
-                </div>
-            </div>
-        `;
 
-        weaponList.appendChild(weaponItem);
-    });
+                    <div class="weapon-card-body">
+                        <div class="weapon-icon-container">
+                            <img src="${iconUrl}"
+                                alt="${safeWeaponName}"
+                                class="profile-weapon-icon"
+                                loading="lazy"
+                                decoding="async"
+                                onerror="this.src='media/default_weapon_icon.png';" />
+                        </div>
 
-    weaponsContainer.appendChild(weaponList);
+                        <div class="weapon-stats-grid">
+                            <div class="profile-wpn-stat-item" title="Shots fired">
+                                <span class="profile-wpn-stat-value">${formatSalesNum(shotsFired)}</span>
+                                <span class="profile-wpn-stat-label">shots</span>
+                            </div>
+                            <div class="profile-wpn-stat-item" title="Accuracy">
+                                <span class="profile-wpn-stat-value">${accuracy}</span>
+                                <span class="profile-wpn-stat-label">acc</span>
+                            </div>
+                            <div class="profile-wpn-stat-item" title="Headshots">
+                                <span class="profile-wpn-stat-value">${formatInt(headshots)}</span>
+                                <span class="profile-wpn-stat-label">hs</span>
+                            </div>
+                            <div class="profile-wpn-stat-item" title="Times lost">
+                                <span class="profile-wpn-stat-value">${formatInt(timesLost)}</span>
+                                <span class="profile-wpn-stat-label">lost</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="weapon-micro-stats">
+                        <div class="weapon-micro-stats-row">
+                            <span class="weapon-micro-stats-label">Headshot Rate</span>
+                            <span class="weapon-micro-stats-value">${headshotPrc}%</span>
+                        </div>
+                        <div class="weapon-micro-stats-track">
+                            <div class="progress-bar" style="width: ${headshotPrc}%"></div>
+                        </div>
+                    </div>
+                </div>
+            </li>`;
+    }).join('');
+
+    weaponsContainer.innerHTML = `<ul class="weapon-list">${weaponItemsHTML}</ul>`;
 }
 
 function calculateHeadshotPercent(headshots, kills) {
@@ -1446,16 +1478,15 @@ function getBestWeapon(modWeaponStats) {
 
     let maxKills = 0;
     let bestWeapon = null;
-    // Go through all weapons
-    for (const [weaponName, weaponData] of Object.entries(modWeaponStats)) {
-        const kills = weaponData.stats?.kills || 0;
 
-        const cleanWeaponNames = cleanWeaponNameFunc(weaponName);
+    for (const [weaponName, weaponData] of Object.entries(modWeaponStats)) {
+        const kills = weaponData?.stats?.kills || 0;
+
         // Found best weapon by kills and assign data
         if (kills > maxKills) {
             maxKills = kills;
             bestWeapon = {
-                name: cleanWeaponNames,
+                name: cleanWeaponNameFunc(weaponName),
                 ...weaponData,
             };
         }
@@ -1494,7 +1525,7 @@ function buildProfileStatusHTML(player, playerStatus) {
         : `<span id="blink"></span>`;
 
     return `<span class="player-status-lb ${playerStatus.statusClass}">
-            ${playerStatus.statusText} 
+            ${playerStatus.statusText}
             ${indicatorHTML}
         </span>`;
 }
@@ -1519,18 +1550,21 @@ function getHeartbeatStateKey(player, playerStatus) {
  */
 function buildRaidDetailsHTML(raidDetails) {
     const prettyMapName = getPrettyMapName(raidDetails.map);
+    const safeMapName = escapeHtml(prettyMapName);
+    // Map names are used in a CSS url() and an image path, so keep only filename-safe characters
+    const mapFile = String(prettyMapName || '').replace(/[^a-zA-Z0-9 _-]/g, '');
 
     return `
         <section class="raid-details"
-                style="--map-bg: url('media/leaderboard_icons/maps/${prettyMapName}.png')">
+                style="--map-bg: url('media/leaderboard_icons/maps/${mapFile}.png')">
             <span class="raid-map">
-                Map: ${prettyMapName}
+                Map: ${safeMapName}
             </span>
             <span class="raid-side">
-                Side: ${raidDetails.side}
+                Side: ${escapeHtml(raidDetails.side ?? '')}
             </span>
             <span class="raid-time">
-                Time: ${raidDetails.gameTime}
+                Time: ${escapeHtml(raidDetails.gameTime ?? '')}
             </span>
         </section>
     `;
@@ -1556,9 +1590,9 @@ function startStatusUpdater(player, container, initialStatus = null) {
     let raidClockMap = null; // Map the running raid clock belongs to, so a new raid restarts it
     let lastStateKey = getHeartbeatStateKey(player, initialStatus || heartbeatMonitor.getPlayerStatus(player.id));
     let isTicking = false;
+    let stopped = false;
 
-    // A profile can be reopened while another one is still upso never leave the previous watcher polling behind our back
-    // Also fuck why I made it THIS PAINFUL
+    // A profile can be reopened while another one is still up, so never leave a previous watcher polling
     if (ProfileState.statusUpdater) {
         ProfileState.statusUpdater.stop();
         ProfileState.statusUpdater = null;
@@ -1650,13 +1684,17 @@ function startStatusUpdater(player, container, initialStatus = null) {
     // Reload the profile sections
     async function refreshHeartbeatDrivenSections() {
         await loadAndCropPlayerImage(player);
+        if (stopped) return;
         await loadQuestData(player.completed_quests);
+        if (stopped) return;
         await initLastRaids(player.id, player.permaLink);
+        if (stopped) return;
         loadHideoutData(player.hideout);
     }
 
     const updateStatus = async () => {
-        if (isTicking) return; // A previous state refresh is still running, skip this tick.
+        if (isTicking || stopped) return; // A previous state refresh is still running, skip this tick.
+        if (document.hidden) return; // No need to poll while the tab is in the background.
 
         isTicking = true;
 
@@ -1698,6 +1736,7 @@ function startStatusUpdater(player, container, initialStatus = null) {
     return {
         intervalId: intervalId,
         stop: () => {
+            stopped = true;
             clearInterval(intervalId);
             stopRaidClock();
         }
@@ -1742,23 +1781,25 @@ function makeTieredBadge(config) {
 
     const current = level > 0 ? config.tiers[level - 1] : null;
     const next = config.tiers[level] || null;
-    const progress = next ? Math.max(0, Math.min(100, Math.round((value / next.threshold) * 100))) : 100;
+    const baseThreshold = current ? current.threshold : 0;
+    const nextThreshold = next ? next.threshold : 0;
+    // Progress within the current tier, not from zero (e.g. 50/100 hours is 50% of the 10-100 tier, not 50% overall)
+    const progress = next && nextThreshold > baseThreshold
+        ? Math.max(0, Math.min(100, Math.round(((value - baseThreshold) / (nextThreshold - baseThreshold)) * 100)))
+        : 100;
     const fmt = config.formatValue || ((v) => Number(v).toLocaleString());
     const unit = config.unit ? ` ${config.unit}` : '';
     const icon = current?.icon || config.icon || 'fa-solid fa-award';
     const style = current?.style || (current?.color ? `color: ${current.color}` : 'color: #6b7280');
     const tierTitle = current?.title || 'Locked';
-    const fullName = tierTitle;
     const progressText = next
         ? `${fmt(value)} / ${fmt(next.threshold)}${unit}`
         : `Maxed (${fmt(value)}${unit})`;
-    const tooltip = current
-        ? `${config.description} ${progressText}.`
-        : `${config.description} ${progressText}.`;
+    const tooltip = `${config.description} ${progressText}.`;
 
     return {
         id: config.id,
-        name: fullName,
+        name: tierTitle,
         description: config.description,
         tierText: tierTitle,
         kind: 'tiered',
@@ -1926,10 +1967,10 @@ function buildPlayerBadges(player) {
         value: totalRaids,
         icon: 'fa-solid fa-crosshairs',
         tiers: [
-            { threshold: 25, title: 'Scavenger', color: '#9ca3af' },
-            { threshold: 100, title: 'Raider', color: '#60a5fa' },
+            { threshold: 25, title: 'Scav', color: '#9ca3af' },
+            { threshold: 100, title: 'Timmy', color: '#60a5fa' },
             { threshold: 250, title: 'Operator', color: '#a78bfa' },
-            { threshold: 500, title: 'Warlord', color: '#f472b6' },
+            { threshold: 500, title: 'Certified PMC', color: '#f472b6' },
             { threshold: 1000, title: 'Veteran', color: '#fb923c' },
             { threshold: 2500, title: 'Legend', color: '#facc15' },
             { threshold: 5000, title: 'Mythic', color: '#f43f5e' }
@@ -1943,7 +1984,7 @@ function buildPlayerBadges(player) {
             description: 'This player was previously banned.',
             earned: true,
             icon: 'fa-solid fa-bullseye',
-            style: 'color: rgba(255, 204, 204, 1);'
+            style: 'color: rgb(255, 100, 100);'
         }));
     }
 
@@ -1979,7 +2020,7 @@ function renderCompactBadge(badge) {
     const classes = ['badge', 'tooltip'];
     if (badge.extraClass) classes.push(badge.extraClass);
     if (!badge.earned) classes.push('badge-locked');
-    return `<div class="${classes.join(' ')}"${badge.earned ? '' : ' style="opacity:.45;"'}>
+    return `<div class="${classes.join(' ')}">
         ${badge.iconHtml}
         <span class="tooltiptext"><strong>${escapeHtml(badge.name)}</strong><br>${escapeHtml(badge.tooltip)}</span>
     </div>`;
@@ -2007,10 +2048,7 @@ function generateBadgesHTML(player) {
 
     const allBadges = [...groups.important, ...groups.other];
     const earnedCount = allBadges.filter((badge) => badge.earned).length;
-    const compactBadges = [
-        ...groups.important.filter((badge) => badge.earned),
-        ...groups.other.filter((badge) => badge.earned)
-    ].slice(0, 9);
+    const compactBadges = allBadges.filter((badge) => badge.earned).slice(0, 9);
 
     let html = compactBadges.map(renderCompactBadge).join('');
     html += `<button type="button" class="badges-view-all" onclick="openAllBadgesModal()">
@@ -2041,7 +2079,7 @@ function openAllBadgesModal() {
 
     const modal = document.createElement('div');
     modal.id = 'allBadgesModal';
-    modal.className = 'all-badges-modal';
+    modal.className = 'all-badges-modal profile-section';
     modal.innerHTML = `
         <div class="all-badges-overlay" data-close-all-badges></div>
         <div class="all-badges-content" role="dialog" aria-modal="true" aria-label="All badges">
@@ -2087,6 +2125,9 @@ function openAllBadgesModal() {
 
     allBadgesEscHandler = (event) => {
         if (event.key === 'Escape') {
+
+            // Don't let the profile modal's Escape handler close the profile behind the badges modal
+            event.stopPropagation();
             document.removeEventListener('keydown', allBadgesEscHandler);
             allBadgesEscHandler = null;
             closeAllBadgesModal();
@@ -2102,19 +2143,7 @@ function getPlayerSideImageHTML(player) {
     } else if (player.pmcSide === "Usec") {
         return `<img src="/media/Usec.png" width="70" height="70" alt="USEC">`;
     }
-}
-
-function startRegistrationInfoUpdater(player) {
-    const lastGameElement = document.getElementById('last-game');
-
-    if (!lastGameElement) return;
-
-    const updateInfo = () => {
-        lastGameElement.textContent = formatLastPlayedRaid(player.absoluteLastTime);
-    };
-
-    updateInfo();
-    return setInterval(updateInfo, 60000);
+    return '';
 }
 
 function getStatusClass(player) {
@@ -2146,18 +2175,23 @@ function getStatusText(player) {
 
 function renderDetailedStatus(player) {
     if (player.banned && player.banReason) {
+        const nowSeconds = Date.now() / 1000;
+        const banExpires = Number(player.banExpires) || 0;
+        const hasExpiryDetails = banExpires !== 0;
+        const isTemporary = banExpires > nowSeconds;
+
         return `
             <div class="status-details banned-details">
                 <div class="status-detail-item">
                     <i class="fa-solid fa-bullhorn"></i>
                     <span class="detail-label">Ban Reason:</span>
-                    <span class="detail-value">${player.banReason}</span>
+                    <span class="detail-value">${escapeHtml(player.banReason)}</span>
                 </div>
                 ${player.tookAction ? `
                 <div class="status-detail-item">
                     <i class="fa-solid fa-gavel"></i>
                     <span class="detail-label">Banned By:</span>
-                    <span class="detail-value">${player.tookAction}</span>
+                    <span class="detail-value">${escapeHtml(player.tookAction)}</span>
                 </div>
                 ` : ''}
                 ${player.banTime ? `
@@ -2167,12 +2201,12 @@ function renderDetailedStatus(player) {
                     <span class="detail-value">${new Date(player.banTime * 1000).toLocaleDateString()}</span>
                 </div>
                 ` : ''}
-                ${player.banExpires ? `
+                ${hasExpiryDetails ? `
                 <div class="status-detail-item">
                     <i class="fa-regular fa-clock"></i>
                     <span class="detail-label">Expires:</span>
-                    <span class="detail-value ${player.banExpires > Date.now() / 1000 ? 'text-warning' : 'text-success'}">
-                        ${player.banExpires === 0 ? 'Never' : (player.banExpires > Date.now() / 1000 ? `Temporary (in ${howMuchUntilFutureDateWeHaveLeft(player.banExpires)})` : 'Expired')}
+                    <span class="detail-value ${isTemporary ? 'text-warning' : 'text-success'}">
+                        ${isTemporary ? `Temporary (in ${howMuchUntilFutureDateWeHaveLeft(player.banExpires)})` : 'Expired'}
                     </span>
                 </div>
                 ` : ''}
@@ -2180,14 +2214,17 @@ function renderDetailedStatus(player) {
         `;
     }
 
-    // TODO: Include all reasons
-    if (player.suspicious && player.suspicious_reason && !player.isCasual) {
+    const suspiciousReason = Array.isArray(player.suspicious_reasons) && player.suspicious_reasons.length > 0
+        ? player.suspicious_reasons[0]
+        : player.suspicious_reason;
+
+    if (player.suspicious && suspiciousReason && !player.isCasual) {
         return `
             <div class="status-details suspicious-details">
                 <div class="status-detail-item">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                     <span class="detail-label">Reason:</span>
-                    <span class="detail-value">${player.suspicious_reasons[0]}</span>
+                    <span class="detail-value">${escapeHtml(suspiciousReason)}</span>
                 </div>
             </div>
         `;
@@ -2247,6 +2284,8 @@ window.addEventListener('globalAveragesReady', (event) => {
     const { averages, player } = event.detail;
 
     if (!averages || !player) return;
+    // Ignore stale events from a previously opened profile
+    if (ProfileState.currentPlayer && player.id !== ProfileState.currentPlayer.id) return;
 
     // Calculate comparisons for summary stats
     const comparisons = {
@@ -2278,35 +2317,37 @@ function calculateComparison(globalAverage, playerValue) {
 // #endregion
 
 // #region Modal Close & Scroll
-let _closeModalOnEsc = null;
+let _modalCloseAbortController = null;
 
 /**
  * Registers close handlers for the profile modal. Binds the close button click
  * and the Escape key to trigger the inner closeProfile routine. Removes any
- * previously registered Escape listener to prevent duplicates.
+ * previously registered handlers to prevent duplicates.
  * @returns {void}
  */
 function setupModalCloseHandlers() {
     const closeBtn = document.getElementById("closeButton");
     const modal = document.getElementById("playerProfileModal");
 
+    if (!modal) return;
+
+    if (_modalCloseAbortController) {
+        _modalCloseAbortController.abort();
+    }
+    const controller = new AbortController();
+    _modalCloseAbortController = controller;
+    const { signal } = controller;
+
     if (closeBtn) {
-        closeBtn.addEventListener("click", () => {
-            closeProfile();
-        });
+        closeBtn.addEventListener("click", () => closeProfile(), { signal });
     }
 
-    // Remove previous Escape listener to prevent duplicates
-    if (_closeModalOnEsc) {
-        window.removeEventListener("keydown", _closeModalOnEsc);
-    }
-
-    _closeModalOnEsc = function (e) {
-        if (e.key === "Escape") {
-            closeProfile();
-        }
-    };
-    window.addEventListener("keydown", _closeModalOnEsc);
+    window.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        // Let the badges modal handle its own Escape key
+        if (document.getElementById('allBadgesModal')) return;
+        closeProfile();
+    }, { signal });
 
     /**
      * Closes the profile modal with an animation, cleans up active intervals
@@ -2315,31 +2356,29 @@ function setupModalCloseHandlers() {
      * @returns {void}
      */
     function closeProfile() {
-        closeAllBadgesModal();
+        if (modal.classList.contains('closing') || !ProfileState.isProfileOpened) return;
+
         modal.classList.remove('active');
         modal.classList.add('closing');
 
         // Enable rendering of the leaderboard when profile is closed
         const leaderboardTable = document.getElementById('leaderboardTable');
-        leaderboardTable.classList.remove('hidden');
+        leaderboardTable?.classList.remove('hidden');
 
-        // Clean up
-        if (ProfileState.statusUpdater) {
-            ProfileState.statusUpdater.stop();
-            ProfileState.statusUpdater = null;
+        cleanupProfileManagers();
+
+        if (_modalCloseAbortController) {
+            _modalCloseAbortController.abort();
+            _modalCloseAbortController = null;
         }
 
-        if (ProfileState.commentsManager) {
-            ProfileState.commentsManager.destroy();
-            ProfileState.commentsManager = null;
+        if (ProfileState.closeTimeoutId) {
+            clearTimeout(ProfileState.closeTimeoutId);
         }
 
-        if (ProfileState.friendManager) {
-            ProfileState.friendManager.destroy();
-            ProfileState.friendManager = null;
-        }
+        ProfileState.closeTimeoutId = setTimeout(() => {
+            ProfileState.closeTimeoutId = null;
 
-        setTimeout(() => {
             AutoUpdater.setAutoUpdateEnabled(true);
             modal.classList.remove('closing');
             modal.classList.add('hidden');
@@ -2352,6 +2391,11 @@ function setupModalCloseHandlers() {
             document.body.style.overflow = 'auto';
 
             restoreScrollPosition();
+
+            // Clear the leaderboard highlight after scrolling back to the player
+            ProfileState.targetPlayerElement?.classList.remove('highlight-player');
+            ProfileState.targetPlayerElement = null;
+            ProfileState.currentHighlightedPlayerId = null;
         }, 10);
     }
 
@@ -2384,43 +2428,66 @@ function setupRegistrationDropdown() {
 
     if (!trigger || !dropdown) return;
 
+    if (ProfileState.dropdownAbortController) {
+        ProfileState.dropdownAbortController.abort();
+    }
+    const controller = new AbortController();
+    ProfileState.dropdownAbortController = controller;
+    const { signal } = controller;
+
     function openDropdown() {
         dropdown.classList.add('show');
         trigger.classList.add('active');
-        chevron.style.transform = 'rotate(180deg)';
+        trigger.setAttribute('aria-expanded', 'true');
+        if (chevron) chevron.style.transform = 'rotate(180deg)';
     }
 
     function closeDropdown() {
         dropdown.classList.remove('show');
         trigger.classList.remove('active');
-        chevron.style.transform = 'rotate(0deg)';
+        trigger.setAttribute('aria-expanded', 'false');
+        if (chevron) chevron.style.transform = 'rotate(0deg)';
     }
 
-    trigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-
+    function toggleDropdown() {
         if (dropdown.classList.contains('show')) {
             closeDropdown();
         } else {
             openDropdown();
         }
-    });
+    }
+
+    trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDropdown();
+    }, { signal });
+
+    trigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleDropdown();
+        }
+    }, { signal });
 
     document.addEventListener('click', (e) => {
         if (!trigger.contains(e.target) && !dropdown.contains(e.target)) {
             closeDropdown();
         }
-    });
+    }, { signal });
 
     dropdown.addEventListener('click', (e) => {
         e.stopPropagation();
-    });
+    }, { signal });
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && dropdown.classList.contains('show')) {
+            // Close only the dropdown, not the whole profile modal
+            e.stopPropagation();
             closeDropdown();
+            trigger.focus();
         }
-    });
+    }, { signal });
 
     return { openDropdown, closeDropdown };
 }

@@ -231,6 +231,9 @@ function renderTeamPlayers() {
             </div>
         `;
 
+        const imgElement = card.querySelector(`.player-card-image-wrap .player-image-team`);
+        loadAndCropPlayerImageUtil(player, imgElement);
+
         card.addEventListener('click', () => {
             if (card.dataset.playerId) {
                 openProfile(card.dataset.playerId);

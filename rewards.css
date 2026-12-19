@@ -882,3 +882,18 @@
     background-position: center;
     background-size: cover;
 }
+
+@media (prefers-reduced-motion: reduce) {
+
+    .theme-premium,
+    .theme-premium *,
+    .theme-premium::before,
+    .theme-premium::after,
+    .theme-winter,
+    .theme-winter *,
+    .theme-winter::before,
+    .theme-winter::after {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+    }
+}

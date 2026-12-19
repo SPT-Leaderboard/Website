@@ -314,7 +314,7 @@ function cleanWeaponNameFunc(weaponName) {
     cleaned = cleaned.replace(/<\/color>/g, "");
     cleaned = cleaned.replace(/[★☆]/g, "");
     cleaned = cleaned.replace(/<b>/g, "");
-    cleaned = cleaned.replace(/[</b>]/g, "");
+    cleaned = cleaned.replace(/<\/b>/g, "");
 
     return cleaned.replace(/"/g, "").trim();
 }

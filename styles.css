@@ -2813,9 +2813,24 @@ input[type="checkbox"]:checked:hover {
     border-radius: var(--border-default);
     padding: 20px;
     margin-bottom: 18px;
-    transition: all 0.3s ease-in-out;
+    transition: border-color 0.3s ease-in-out;
     position: relative;
-    animation: fadeIn 0.3s ease-in-out;
+}
+
+.profile-section::before {
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px) saturate(200%);
+    -webkit-backdrop-filter: blur(20px) saturate(200%);
+    content: '';
+    border-radius: var(--border-default);
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
 }
 
 .profile-section:hover {
@@ -2831,23 +2846,6 @@ input[type="checkbox"]:checked:hover {
     text-transform: uppercase;
     letter-spacing: 1px;
     margin: 0 0 15px 0;
-}
-
-.profile-section::before {
-    position: absolute;
-    background: #00000036;
-    backdrop-filter: blur(12px) saturate(150%);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    content: '';
-    border-radius: var(--border-default);
-    position: absolute;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    right: 0;
-    z-index: -1;
-    width: 100%;
-    height: 100%;
 }
 
 .profile-header {
@@ -2869,10 +2867,8 @@ input[type="checkbox"]:checked:hover {
     padding: 10px;
     background: var(--glass-bg);
     border-radius: var(--border-default);
-    backdrop-filter: blur(10px) saturate(180%);
     border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     position: relative;
 }
 
@@ -3199,31 +3195,6 @@ input[type="checkbox"]:checked:hover {
     transition: opacity 0.3s ease;
 }
 
-.showcase-item-mini[data-rarity="common"] .item-mini-glow {
-    background: linear-gradient(135deg, rgba(200, 200, 200, 0.1), rgba(150, 150, 150, 0.1));
-    box-shadow: inset 0 0 25px rgba(200, 200, 200, 0.8);
-}
-
-.showcase-item-mini[data-rarity="rare"] .item-mini-glow {
-    background: linear-gradient(135deg, rgba(100, 150, 255, 0.2), rgba(50, 100, 200, 0.2));
-    box-shadow: inset 0 0 25px rgba(100, 150, 255, 0.8);
-}
-
-.showcase-item-mini[data-rarity="epic"] .item-mini-glow {
-    background: linear-gradient(135deg, rgba(180, 80, 255, 0.25), rgba(140, 40, 200, 0.25));
-    box-shadow: inset 0 0 25px rgba(180, 80, 255, 0.8);
-}
-
-.showcase-item-mini[data-rarity="legendary"] .item-mini-glow {
-    background: linear-gradient(135deg, rgba(255, 215, 0, 0.3), rgba(255, 165, 0, 0.5));
-    box-shadow: inset 0 0 25px rgba(255, 215, 0, 0.8);
-}
-
-.showcase-item-mini[data-rarity="limited"] .item-mini-glow {
-    background: linear-gradient(135deg, rgba(255, 0, 0, 0.3), rgba(255, 51, 0, 0.5));
-    box-shadow: inset 0 0 25px rgba(255, 38, 0, 0.8);
-}
-
 .showcase-item-mini:hover .item-mini-glow {
     opacity: 0.5;
 }
@@ -3287,7 +3258,7 @@ input[type="checkbox"]:checked:hover {
     left: 50%;
     transform: translateX(-50%);
     padding: 2px 8px;
-    border-radius: var(--border-default);
+    border-radius: var(--border-small);
     font-size: 9px;
     font-weight: 700;
     text-transform: uppercase;
@@ -3542,14 +3513,6 @@ input[type="checkbox"]:checked:hover {
     pointer-events: none;
     user-select: none;
     left: 175px;
-}
-
-.breach-item-mini[data-tone="positive"]:hover .breach-tooltip {
-    border-color: rgba(90, 230, 140, 0.5);
-}
-
-.breach-item-mini[data-tone="negative"]:hover .breach-tooltip {
-    border-color: rgba(255, 90, 90, 0.5);
 }
 
 /* Stat value */
@@ -3842,34 +3805,7 @@ input[type="checkbox"]:checked:hover {
     white-space: nowrap;
 }
 
-.dropdown-footer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 14px 18px;
-    background: rgba(0, 0, 0, 0.2);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    font-size: 12px;
-}
-
-.dropdown-footer i {
-    font-size: 14px;
-    color: var(--success);
-}
-
-.dropdown-footer span {
-    color: rgba(255, 255, 255, 0.8);
-}
-
 /* Account Status Colors */
-.dropdown-footer.banned i {
-    color: var(--danger);
-}
-
-.dropdown-footer.banned span {
-    color: var(--danger);
-}
-
 .status-badge {
     display: inline-flex;
     align-items: center;
@@ -3954,11 +3890,6 @@ input[type="checkbox"]:checked:hover {
 .suspicious-details {
     background: rgba(245, 158, 11, 0.1);
     border: 1px solid #f59e0b;
-}
-
-.active-details {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid #10b981;
 }
 
 /* Animations */
@@ -4924,7 +4855,7 @@ input[type="checkbox"]:checked:hover {
 
 .recent-stats-header h3 {
     font-size: 1.1rem;
-    color: #bfebff;
+    color: var(--text-light);
     margin: 0;
     text-transform: uppercase;
     letter-spacing: 1px;
@@ -5063,25 +4994,6 @@ input[type="checkbox"]:checked:hover {
     border: 1px solid rgba(100, 255, 218, 0.3);
 }
 
-.body-svg-container {
-    display: flex;
-    justify-content: center;
-    padding: 10px 0;
-}
-
-.body-svg-container svg {
-    max-width: 150px;
-    height: auto;
-    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.3));
-}
-
-.body-svg-container svg path,
-.body-svg-container svg ellipse,
-.body-svg-container svg rect {
-    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-    cursor: default;
-}
-
 /* Weapons List & Achievements & Maps Stats */
 .weapon-stats-container {
     max-height: 460px;
@@ -5107,18 +5019,16 @@ input[type="checkbox"]:checked:hover {
 .weapon-card {
     position: relative;
     background: var(--glass-bg);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
     border-radius: var(--border-default);
     box-shadow: var(--glass-shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.02);
     overflow: hidden;
-    transition: all 0.3s ease-in-out;
+    transition: border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+}
 
-    &:hover {
-        border-color: rgba(255, 255, 255, 0.1);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-    }
+.weapon-card:hover {
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
 }
 
 .profile-raid-streak {
@@ -5370,7 +5280,10 @@ input[type="checkbox"]:checked:hover {
     border: 1px solid var(--glass-border);
     transition: transform 0.2s;
     font-size: 0.9em;
-    will-change: transform;
+}
+
+.badge-locked {
+    opacity: 0.45;
 }
 
 .badge-lb {
@@ -5433,6 +5346,16 @@ input[type="checkbox"]:checked:hover {
 }
 
 /* Animations */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
 @keyframes profileModalFade {
     from {
         opacity: 0;
@@ -5442,6 +5365,47 @@ input[type="checkbox"]:checked:hover {
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+/* Keyboard focus styles for profile controls */
+.close-profile-button:focus-visible,
+.register-date-trigger:focus-visible,
+.raid-tab:focus-visible,
+.count-btn:focus-visible,
+.badges-view-all:focus-visible,
+.comment-submit:focus-visible,
+.pagination-btn:focus-visible,
+.all-badges-close:focus-visible {
+    outline: 2px solid var(--accent-teal, #64ffda);
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .breaches-banner {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .profile-section,
+    .profile-section *,
+    #playerProfileModal,
+    #playerProfileModal *,
+    .all-badges-modal,
+    .all-badges-modal *,
+    .theme-premium,
+    .theme-premium *,
+    .theme-premium::before,
+    .theme-premium::after,
+    .theme-winter,
+    .theme-winter *,
+    .theme-winter::before,
+    .theme-winter::after {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }
 
@@ -6990,7 +6954,6 @@ input[type="checkbox"]:checked:hover {
 
 .hideout-module.built {
     border-color: rgba(16, 185, 129, 0.4);
-    background: linear-gradient(145deg, rgba(16, 185, 129, 0.1), rgba(16, 185, 129, 0.05));
 }
 
 .hideout-module.built:hover {
@@ -7826,10 +7789,7 @@ input[type="checkbox"]:checked:hover {
     min-height: 180px;
     align-items: center;
     justify-content: center;
-    border-radius: var(--border-default);
     overflow: hidden;
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
 }
 
 .weapon-profile-icon {
@@ -7896,23 +7856,6 @@ input[type="checkbox"]:checked:hover {
     text-transform: uppercase;
     color: rgba(255, 255, 255, 0.4);
     letter-spacing: 0.5px;
-}
-
-/* Level Badge */
-.weapon-level-badge {
-    position: absolute;
-    bottom: 8px;
-    left: 8px;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--border-default);
-    padding: 3px 10px;
-    color: #00ffe699;
-    font-size: 0.85rem;
-    font-weight: 600;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 4px;
 }
 
 /* Weapon Info */
@@ -9982,7 +9925,7 @@ input[type="checkbox"]:checked:hover {
     align-items: center;
     gap: 4px;
     padding: 2px 7px;
-    border-radius: var(--border-default);
+    border-radius: var(--border-small);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.3px;
@@ -10029,7 +9972,7 @@ input[type="checkbox"]:checked:hover {
     gap: 4px;
     background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(16, 185, 129, 0.05));
     padding: 3px 7px;
-    border-radius: var(--border-default);
+    border-radius: var(--border-small);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.3px;
@@ -10045,7 +9988,7 @@ input[type="checkbox"]:checked:hover {
     gap: 4px;
     background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(99, 102, 241, 0.05));
     padding: 2px 8px;
-    border-radius: var(--border-default);
+    border-radius: var(--border-small);
     font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.3px;
@@ -10060,7 +10003,7 @@ input[type="checkbox"]:checked:hover {
     gap: 4px;
     background: var(--glass-bg);
     padding: 2px 8px;
-    border-radius: var(--border-default);
+    border-radius: var(--border-small);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.3px;
@@ -11176,10 +11119,9 @@ input[type="checkbox"]:checked:hover {
     flex-direction: column;
     width: min(880px, 100%);
     max-height: min(82vh, 760px);
+    background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     border-radius: var(--border-default);
-    background: linear-gradient(145deg, #1f2b3d, #0f172a);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
     overflow: hidden;
 }
 
@@ -11208,7 +11150,7 @@ input[type="checkbox"]:checked:hover {
     width: 34px;
     height: 34px;
     flex: 0 0 34px;
-    border-radius: 50%;
+    border-radius: var(--border-default);
     border: 1px solid var(--glass-border);
     background: rgba(255, 255, 255, 0.05);
     color: var(--text-white);

@@ -1005,7 +1005,7 @@ function renderRaidsSummary(raids, currentPlayerId, leaderboardData) {
 
     recentStatsContainer.innerHTML = `
         <div class="recent-stats-header">
-            <h3>Last ${raids.length} Raids Summary</h3>
+            <h3>${raids.length} Raids Summary</h3>
         </div>
         <div class="recent-stats-grid">
             <div class="stat-card">
