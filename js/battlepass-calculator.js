@@ -74,10 +74,8 @@ function updatePlayerProfileMastery(player, bestWeapon) {
 
         // Update mastery level
         const masteryLevel = document.querySelector(".mastery-level");
-        const masteryLevelBadge = document.querySelector(".weapon-level-badge");
         if (masteryLevel) {
             masteryLevel.textContent = levelData.level || 0;
-            masteryLevelBadge.textContent = `LVL ${levelData.level || 0}`
         }
 
         // Update exp progress bar

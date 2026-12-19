@@ -2970,10 +2970,30 @@ class TabManager {
 
 // #region Profile Loader
 class ProfileLoader {
+    static _sharedToken = 0;
+
     constructor() {
         this.loaderElement = document.getElementById('loading-model');
         this.loaderText = document.getElementById('loading-text');
         this.contentElement = document.getElementById('modalPlayerInfo');
+        this._showTimer = null;
+        this._hideTimer = null;
+        this._token = 0;
+    }
+
+    _claimToken() {
+        ProfileLoader._sharedToken += 1;
+        this._token = ProfileLoader._sharedToken;
+        
+        if (this._showTimer) {
+            clearTimeout(this._showTimer);
+            this._showTimer = null;
+        }
+        if (this._hideTimer) {
+            clearTimeout(this._hideTimer);
+            this._hideTimer = null;
+        }
+        return this._token;
     }
 
     /**
@@ -2981,20 +3001,28 @@ class ProfileLoader {
      * @param {string} text - Text to display (default: 'Showing profile...')
      */
     show(text = 'Showing profile...') {
-        if (this.loaderElement) {
-            setTimeout(() => {
-                this.loaderElement.classList.add('active');
-            }, 300);
+        if (!this.loaderElement) return;
 
-            this.updateText(text);
-        }
+        const token = this._claimToken();
+        this._showTimer = setTimeout(() => {
+            this._showTimer = null;
+            if (token !== ProfileLoader._sharedToken) return;
+            this.loaderElement.classList.add('active');
+        }, 300);
+
+        this.updateText(text);
     }
 
     /**
      * Hide loader and show content
      */
     hide() {
-        setTimeout(() => {
+        if (!this.loaderElement) return;
+
+        const token = this._claimToken();
+        this._hideTimer = setTimeout(() => {
+            this._hideTimer = null;
+            if (token !== ProfileLoader._sharedToken) return;
             this.loaderElement.classList.remove('active');
         }, 1000);
     }
