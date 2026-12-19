@@ -7,14 +7,83 @@
 const playerNotificationData = new Map();
 const processedNewPlayers = new Set();
 const notificationStack = [];
+const notificationQueue = [];
+const lastKnownPlayerState = new Map();
 const NOTIFICATION_DELAY = 1600;
 const MAX_NOTIFICATIONS = 5;
+const BAN_NOTIFY_WINDOW_SECONDS = 2 * 60 * 60;
+let hasLeaderboardSnapshot = false;
+let isQueueRunning = false;
 let lastNotificationTime = 0;
 let isBanSoundPlaying = false;
 
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function enqueueRaidNotification(player) {
+    if (!player) return;
+
+    const alreadyQueued = notificationQueue.some(queued =>
+        queued.id === player.id &&
+        queued.absoluteLastTime === player.absoluteLastTime &&
+        queued.banTime === player.banTime
+    );
+    if (alreadyQueued) return;
+
+    notificationQueue.push(player);
+    processNotificationQueue();
+}
+
+async function processNotificationQueue() {
+    if (isQueueRunning) return;
+    isQueueRunning = true;
+
+    try {
+        while (notificationQueue.length > 0) {
+            const player = notificationQueue.shift();
+            const elapsed = Date.now() - lastNotificationTime;
+
+            if (elapsed < NOTIFICATION_DELAY) {
+                await wait(NOTIFICATION_DELAY - elapsed);
+            }
+
+            lastNotificationTime = Date.now();
+
+            try {
+                await showPlayerNotification(player);
+            } catch (error) {
+                console.error(`[NOTIFY] Failed to show notification for ${player?.name}:`, error);
+            }
+        }
+    } finally {
+        isQueueRunning = false;
+        if (notificationQueue.length > 0) {
+            processNotificationQueue();
+        }
+    }
+}
+
+function appendNotification(notification) {
+    const container = document.getElementById('notifications-container-r') || createNotificationsContainer();
+
+    while (notificationStack.length >= MAX_NOTIFICATIONS) {
+        const oldestNotification = notificationStack.shift();
+        if (oldestNotification) oldestNotification.remove();
+    }
+
+    container.appendChild(notification);
+    notificationStack.push(notification);
+    updateNotificationPositions();
+}
+
 async function showPlayerNotification(player) {
-    if (!player.absoluteLastTime) {
-        console.debug(`[NOTIFY] Skipping player ${player.name} – no absoluteLastTime data.`);
+    if (!player || !player.id) return;
+
+    const lastRaidTime = Number(player.absoluteLastTime) || 0;
+    const banTime = Number(player.banTime) || 0;
+    if (!lastRaidTime && !(player.banned && banTime)) {
+        console.debug(`[NOTIFY] Skipping player ${player.name} - no raid or ban time.`);
         return;
     }
 
@@ -24,63 +93,26 @@ async function showPlayerNotification(player) {
         return;
     }
 
-    // Due to some unknown to me fuckery invoking showPlayerNotification multiple times, we have to add a check here, or the page would explode.
-    if (player.isNew && wasNewPlayerRecentlyShown(player.id)) {
-        console.debug(`[NOTIFY] Skipping new player ${player.name}, already shown.`);
-        return;
-    }
-
-    // Throttle notifications
-    if (notificationStack.length >= MAX_NOTIFICATIONS) {
-        const oldestNotification = notificationStack.shift();
-        oldestNotification.style.animation = 'notificationSlideOut 0.2s ease-in forwards';
-
-        console.debug(`[NOTIFY] Throttling ${player.name}.`);
-
-        setTimeout(() => {
-            oldestNotification.remove();
-            updateNotificationPositions();
-        }, 200);
-
-        return;
-    }
-
-    const now = Date.now();
-    const timeSinceLast = now - lastNotificationTime;
-
-    if (timeSinceLast < NOTIFICATION_DELAY) {
-        console.debug(`[NOTIFY] Throttling ${player.name}.`);
-        await new Promise(resolve => setTimeout(resolve, NOTIFICATION_DELAY - timeSinceLast));
-    }
-
-    lastNotificationTime = Date.now();
-
-    const lastRaidTime = player.absoluteLastTime;
+    const newPlayerShown = player.isNew && (wasNewPlayerRecentlyShown(player.id) || processedNewPlayers.has(player.id));
     const currentData = playerNotificationData.get(player.id);
 
-    if (currentData) {
-        if (currentData.lastRaidTime === lastRaidTime &&
-            (!player.isNew || currentData.isNewShown)) {
-            console.debug(`[NOTIFY] Player ${player.name} already shown for this raid at ${lastRaidTime}.`);
-            return;
-        }
+    if (currentData &&
+        currentData.lastRaidTime === lastRaidTime &&
+        (!player.isNew || currentData.isNewShown || newPlayerShown)) {
+        console.debug(`[NOTIFY] Player ${player.name} already shown for this raid at ${lastRaidTime}.`);
+        return;
     }
 
-    playerNotificationData.set(player.id, {
-        lastRaidTime: lastRaidTime
-    });
-
     // New player
-    if (player.isNew && !player.banned) {
+    if (player.isNew && !player.banned && !newPlayerShown) {
         console.debug(`[NOTIFY] Showing new player ${player.name}.`);
         await showNewPlayerWelcome(player);
         return;
     }
 
     // Ban notification
-    if (player.banned && !isBanSoundPlaying) {
+    if (player.banned) {
         console.debug(`[NOTIFY] Showing banned player ${player.name}.`);
-
         await showBanNotification(player);
         return;
     }
@@ -99,16 +131,15 @@ async function showPlayerNotification(player) {
     // Handle raid streak
     let raidStreakContent = null;
     if (player.currentWinstreak > 5 && !player.banned) {
-        const pmcRaid = new Audio('media/sounds/raidstreak/5raidstreak.wav');
-        pmcRaid.volume = 0.05;
-        pmcRaid.play();
+        playSound('media/sounds/raidstreak/5raidstreak.wav', 0.05);
         raidStreakContent = {
             type: 'raid-streak',
-            text: `ON A ${player.currentWinstreak} RAID WIN STREAK!`
+            text: `ON A ${Number(player.currentWinstreak) || 0} RAID WIN STREAK!`
         };
     }
 
     // Handle profit
+    const safeName = escapeHtml(String(player.name || 'Unknown'));
     let profitContent = null;
     if (player?.lastProfitGain && !player.isCasual) {
         const profit = Number(player.lastProfitGain);
@@ -116,13 +147,13 @@ async function showPlayerNotification(player) {
             playSound('media/sounds/earnings/profit.mp3', 0.2);
             profitContent = {
                 type: 'profit',
-                text: `${player.name} just got out with ${profit.toLocaleString()} ₽!`
+                text: `${safeName} just got out with ${profit.toLocaleString()} ₽!`
             };
         } else if (!player.lastRaidSurvived && profit <= -1500000) {
             playSound('media/sounds/earnings/profit_lost.mp3', 0.05);
             profitContent = {
                 type: 'loss',
-                text: `${player.name} just lost ${Math.abs(profit).toLocaleString()} ₽!`
+                text: `${safeName} just lost ${Math.abs(profit).toLocaleString()} ₽!`
             };
         }
     }
@@ -137,10 +168,11 @@ async function showPlayerNotification(player) {
         profitContent
     });
 
-    const container = document.getElementById('notifications-container-r') || createNotificationsContainer();
-    container.appendChild(notification);
-    notificationStack.push(notification);
-    updateNotificationPositions();
+    appendNotification(notification);
+    playerNotificationData.set(player.id, {
+        lastRaidTime: lastRaidTime,
+        isNewShown: currentData?.isNewShown || false
+    });
 
     scheduleNotificationRemoval(notification, player.name);
 }
@@ -148,19 +180,31 @@ async function showPlayerNotification(player) {
 function createNotificationElement(player, name, contents) {
     const raidStatus = getRaidStatusNotify(player);
     const notification = document.createElement('div');
+    const safeMapName = escapeHtml(String(player.lastRaidMap || 'Unknown'));
+    const mapFile = String(player.lastRaidMap || '').replace(/[^a-zA-Z0-9 _-]/g, '');
+    const safeRaidAs = escapeHtml(String(player.lastRaidAs || 'N/A'));
+    const expValue = Number(player.lastRaidEXP);
+    const safeExp = Number.isFinite(expValue) ? expValue.toLocaleString() : '0';
+    const lcValue = Number(player.lcPointsEarned);
+    const safeLc = Number.isFinite(lcValue) ? lcValue : 0;
+    const lcText = `${safeLc >= 0 ? '+' : ''}${safeLc.toLocaleString()} LC`;
+    const safeProfilePicture = escapeHtml(String(player.profilePicture || 'media/default_avatar.png'));
+    const safePlayerId = escapeHtml(String(player.id ?? ''));
+    const safeRank = player.isCasual ? 'Casual Mode' : `Rank #${escapeHtml(String(player.rank ?? '?'))}`;
+    const safeTransitionTo = escapeHtml(String(player.lastRaidTransitionTo || 'Unknown'));
 
     notification.className = `notification-r notification--${raidStatus.type}`;
 
-    const killedBy = !player.lastRaidSurvived && !player.discFromRaid && player.agressorName
+    const killedBy = !player.lastRaidSurvived && !player.discFromRaid && !player.isTransition && !player.lastRaidRanThrough && player.agressorName
         ? `
         <span class="notification__dot">•</span>
-        <span class="notification__killed-by">Killed by ${escapeHtml(player.agressorName)}</span>`
+        <span class="notification__killed-by">Killed by ${escapeHtml(String(player.agressorName))}</span>`
         : '';
 
-    if (player.lastRaidMap) {
+    if (mapFile) {
         notification.style.setProperty(
             '--map-bg',
-            `url('media/leaderboard_icons/maps/${player.lastRaidMap}.png')`
+            `url('media/leaderboard_icons/maps/${mapFile}.png')`
         );
     }
 
@@ -176,16 +220,16 @@ function createNotificationElement(player, name, contents) {
         <div class="notification__content">
             <div class="notification__header">
                 <div class="notification__avatar-wrapper">
-                    <img src="${player.profilePicture}" 
-                         alt="${escapeHtml(player.name)}" 
+                    <img src="${safeProfilePicture}"
+                         alt="${escapeHtml(String(player.name || 'Unknown'))}"
                          class="notification__avatar"
-                         onerror="this.src='media/default_avatar.png';"
-                         onclick="openProfile('${player.id}')">
+                         data-player-id="${safePlayerId}"
+                         onerror="this.src='media/default_avatar.png';">
                 </div>
                 <div class="notification__info">
                     <div class="notification__name">${name}</div>
                     <div class="notification__meta">
-                        ${player.isCasual ? 'Casual Mode' : `Rank #${player.rank}`}
+                        ${safeRank}
                         <span class="notification__dot">•</span>
                         ${formatLastPlayedRaid(player.absoluteLastTime)}
                     </div>
@@ -198,20 +242,20 @@ function createNotificationElement(player, name, contents) {
                     <span>${raidStatus.text}</span>
                     ${raidStatus.type === 'transit' ? `
                         <span class="notification__transit-details">
-                            (${player.lastRaidMap} <i class="fa-solid fa-arrow-right-from-bracket"></i> ${escapeHtml(player.lastRaidTransitionTo || 'Unknown')})
+                            (${safeMapName} <i class="fa-solid fa-arrow-right-from-bracket"></i> ${safeTransitionTo})
                         </span>
                     ` : ''}
                 </div>
 
                 <div class="notification__details">
-                    <span class="notification__map">${player.lastRaidMap || 'Unknown'}</span>
+                    <span class="notification__map">${safeMapName}</span>
                     <span class="notification__dot">•</span>
-                    <span>${player.lastRaidAs || 'N/A'}</span>
+                    <span>${safeRaidAs}</span>
                     ${killedBy}
                     <span class="notification__dot">•</span>
-                    <span class="notification__exp">${player.lastRaidEXP} EXP</span>
+                    <span class="notification__exp">${safeExp} EXP</span>
                     <span class="notification__dot">•</span>
-                    <span class="notification__lc">+${player.lcPointsEarned} LC</span>
+                    <span class="notification__lc">${lcText}</span>
                 </div>
 
                 ${highlights}
@@ -219,46 +263,79 @@ function createNotificationElement(player, name, contents) {
         </div>
     `;
 
+    const avatar = notification.querySelector('.notification__avatar[data-player-id]');
+    if (avatar && avatar.dataset.playerId) {
+        avatar.addEventListener('click', () => openProfile(avatar.dataset.playerId));
+    }
+
     return notification;
 }
 
-async function showBanNotification(player) {
-    isBanSoundPlaying = true;
-
-    const introMusic = new Audio('media/sounds/ban/ban_reveal.mp3');
-    introMusic.volume = 0.10;
-    await new Promise((resolve) => {
-        introMusic.addEventListener('ended', resolve, { once: true });
-        introMusic.play();
-    });
-
-    const mainBanSound = new Audio('media/sounds/ban/ban.mp3');
-    mainBanSound.volume = 0.15;
-    mainBanSound.play();
-    mainBanSound.addEventListener('ended', () => {
+function playBanSound() {
+    const reset = () => {
         isBanSoundPlaying = false;
-    });
+    };
+
+    (async () => {
+        try {
+            const introMusic = new Audio('media/sounds/ban/ban_reveal.mp3');
+            introMusic.volume = 0.10;
+            await introMusic.play();
+
+            await new Promise((resolve) => {
+                const timer = setTimeout(resolve, 8000);
+                introMusic.addEventListener('ended', () => {
+                    clearTimeout(timer);
+                    resolve();
+                }, { once: true });
+            });
+
+            const mainBanSound = new Audio('media/sounds/ban/ban.mp3');
+            mainBanSound.volume = 0.15;
+            let fallback = null;
+            const finish = () => {
+                if (fallback) clearTimeout(fallback);
+                reset();
+            };
+            fallback = setTimeout(finish, 12000);
+            mainBanSound.addEventListener('ended', finish, { once: true });
+            await mainBanSound.play();
+        } catch (error) {
+            console.log('Ban sound play failed:', error);
+            reset();
+        }
+    })();
+}
+
+async function showBanNotification(player) {
+    if (!isBanSoundPlaying) {
+        isBanSoundPlaying = true;
+        playBanSound();
+    }
 
     setBanNotificationCookie(player.id);
 
     const notification = document.createElement('div');
     notification.className = 'notification-r notification--banned';
 
-    const banDate = new Date(player.banTime * 1000);
-    const formattedBanDate = formatDate(banDate);
-    const formattedBanExpires = player.permBanned ? 'Permanent' : formatDate(new Date(player.banExpires * 1000));
+    const formattedBanDate = player.banTime
+        ? formatDate(new Date(player.banTime * 1000))
+        : 'Unknown';
+    const formattedBanExpires = player.permBanned
+        ? 'Permanent'
+        : (player.banExpires ? formatDate(new Date(player.banExpires * 1000)) : 'Unknown');
 
     notification.innerHTML = `
         <div class="notification__content">
             <div class="notification__header">
                 <div class="notification__avatar-wrapper">
-                    <img src="media/default_avatar.png" 
-                         alt="${escapeHtml(player.name)}" 
+                    <img src="media/default_avatar.png"
+                         alt="${escapeHtml(String(player.name || 'Unknown'))}"
                          class="notification__avatar notification__avatar--banned">
                 </div>
                 <div class="notification__info">
                     <div class="notification__name notification__name--banned">
-                        ${player.teamTag ? `[${escapeHtml(player.teamTag)}] ` : ''}${escapeHtml(player.name)}
+                        ${player.teamTag ? `[${escapeHtml(String(player.teamTag))}] ` : ''}${escapeHtml(String(player.name || 'Unknown'))}
                     </div>
                     <div class="notification__meta notification__meta--banned">
                         Banned from Leaderboard
@@ -275,7 +352,7 @@ async function showBanNotification(player) {
                 <div class="notification__ban-details">
                     <div class="notification__ban-reason">
                         <span class="notification__ban-label">Reason:</span>
-                        ${escapeHtml(player.banReason)}
+                        ${escapeHtml(String(player.banReason || 'Unknown'))}
                     </div>
                     <div class="notification__ban-meta">
                         <div>
@@ -288,7 +365,7 @@ async function showBanNotification(player) {
                         </div>
                         <div>
                             <span class="notification__ban-label">By:</span>
-                            ${escapeHtml(player.tookAction)}
+                            ${escapeHtml(String(player.tookAction || 'Unknown'))}
                         </div>
                     </div>
                 </div>
@@ -296,10 +373,11 @@ async function showBanNotification(player) {
         </div>
     `;
 
-    const container = document.getElementById('notifications-container-r') || createNotificationsContainer();
-    container.appendChild(notification);
-    notificationStack.push(notification);
-    updateNotificationPositions();
+    appendNotification(notification);
+    playerNotificationData.set(player.id, {
+        lastRaidTime: Number(player.absoluteLastTime) || 0,
+        isNewShown: false
+    });
 
     setTimeout(() => {
         notification.classList.add('notification--removing');
@@ -319,21 +397,14 @@ async function showNewPlayerWelcome(player) {
         return;
     }
 
-    processedNewPlayers.add(player.id);
+    playSound('media/sounds/killstreak/firstblood.wav', 0.08);
 
-    try {
-        const firstBloodSound = new Audio('media/sounds/killstreak/firstblood.wav');
-        firstBloodSound.volume = 0.08;
-        await firstBloodSound.play();
-    } catch (error) {
-        console.log('First blood sound play failed:', error);
-    }
-
-    setNewPlayerCookie(player.id);
-    playerNotificationData.set(player.id, {
-        lastRaidTime: player.absoluteLastTime,
-        isNewShown: true
-    });
+    const raidsCount = Number(player.networkRaids) || 0;
+    const raidsRecordText = raidsCount < 2
+        ? 'First raid recorded'
+        : `${raidsCount}${getOrdinalSuffix(raidsCount)} raid on record`;
+    const safeProfilePicture = escapeHtml(String(player.profilePicture || 'media/default_avatar.png'));
+    const safeName = escapeHtml(String(player.name || 'Unknown'));
 
     const notification = document.createElement('div');
     notification.className = 'notification-r notification--new-player';
@@ -342,8 +413,8 @@ async function showNewPlayerWelcome(player) {
         <div class="notification__content">
             <div class="notification__header">
                 <div class="notification__avatar-wrapper">
-                    <img src="${player.profilePicture}" 
-                         alt="${escapeHtml(player.name)}" 
+                    <img src="${safeProfilePicture}"
+                         alt="${safeName}"
                          class="notification__avatar notification__avatar--new"
                          onerror="this.src='media/default_avatar.png';">
                     <div class="notification__new-badge">NEW</div>
@@ -353,7 +424,7 @@ async function showNewPlayerWelcome(player) {
                         Welcome to SPT Leaderboard!
                     </div>
                     <div class="notification__meta notification__meta--new">
-                        ${escapeHtml(player.name)} just joined SPTLB
+                        ${safeName} just joined SPTLB
                     </div>
                 </div>
             </div>
@@ -362,21 +433,24 @@ async function showNewPlayerWelcome(player) {
                 <div class="notification__new-stats">
                     <div class="notification__new-stat">
                         ${createIcon('fa-arrow-trend-up')}
-                        <span>Joined at <strong>Rank #${player.rank}</strong></span>
+                        <span>Joined at <strong>Rank #${escapeHtml(String(player.rank ?? '?'))}</strong></span>
                     </div>
                     <div class="notification__new-stat">
                         ${createIcon('fa-clock')}
-                        <span>${player.networkRaids < 2 ? `First raid recorded` : `${player.networkRaids}th raid on record`}</span>
+                        <span>${raidsRecordText}</span>
                     </div>
                 </div>
             </div>
         </div>
     `;
 
-    const container = document.getElementById('notifications-container-r') || createNotificationsContainer();
-    container.appendChild(notification);
-    notificationStack.push(notification);
-    updateNotificationPositions();
+    appendNotification(notification);
+    processedNewPlayers.add(player.id);
+    setNewPlayerCookie(player.id);
+    playerNotificationData.set(player.id, {
+        lastRaidTime: Number(player.absoluteLastTime) || 0,
+        isNewShown: true
+    });
 
     setTimeout(() => {
         notification.classList.add('notification--removing');
@@ -388,6 +462,21 @@ async function showNewPlayerWelcome(player) {
         if (index > -1) notificationStack.splice(index, 1);
         updateNotificationPositions();
     }, 27300);
+}
+
+function getOrdinalSuffix(value) {
+    const num = Math.abs(Number(value));
+    if (!Number.isFinite(num)) return '';
+
+    const mod100 = num % 100;
+    if (mod100 >= 11 && mod100 <= 13) return 'th';
+
+    switch (num % 10) {
+        case 1: return 'st';
+        case 2: return 'nd';
+        case 3: return 'rd';
+        default: return 'th';
+    }
 }
 
 function scheduleNotificationRemoval(notification, playerName) {
@@ -426,34 +515,63 @@ function createNotificationsContainer() {
 }
 
 function checkRecentPlayers(leaderboardData) {
+    if (!Array.isArray(leaderboardData)) return;
+
     const currentTime = Math.floor(Date.now() / 1000);
     const tenMinutesAgo = currentTime - 600;
-    const twoHoursAgo = currentTime - 7200;
+    const twoHoursAgo = currentTime - BAN_NOTIFY_WINDOW_SECONDS;
+    const initialLoad = !hasLeaderboardSnapshot;
+    const candidates = [];
 
-    const sortedPlayers = [...leaderboardData].sort((a, b) =>
-        (b.absoluteLastTime || 0) - (a.absoluteLastTime || 0));
+    for (const player of leaderboardData) {
+        if (!player || !player.id) continue;
 
-    let shownCount = 0;
-    const MAX_INITIAL_NOTIFICATIONS = 3;
+        const raidTime = Number(player.absoluteLastTime) || 0;
+        const banTime = Number(player.banTime) || 0;
+        const previous = lastKnownPlayerState.get(player.id);
 
-    for (const player of sortedPlayers) {
-        if (shownCount >= MAX_INITIAL_NOTIFICATIONS) break;
+        lastKnownPlayerState.set(player.id, {
+            absoluteLastTime: raidTime,
+            banTime: banTime,
+            banned: !!player.banned
+        });
 
-        if (!player.absoluteLastTime) continue;
-
-        if ((player.absoluteLastTime > tenMinutesAgo) ||
-            (player.banned && player.banTime > twoHoursAgo)) {
-
-            shownCount++;
-            setTimeout(() => showPlayerNotification(player), shownCount * NOTIFICATION_DELAY);
+        if (initialLoad) {
+            if ((raidTime > tenMinutesAgo) ||
+                (player.banned && banTime > twoHoursAgo)) {
+                candidates.push({
+                    player,
+                    time: Math.max(raidTime, player.banned ? banTime : 0)
+                });
+            }
+            continue;
         }
+
+        const raidChanged = raidTime > tenMinutesAgo && (!previous || raidTime > previous.absoluteLastTime);
+        const banChanged = !!player.banned && banTime > twoHoursAgo &&
+            (!previous || !previous.banned || banTime > previous.banTime);
+
+        if (raidChanged || banChanged) {
+            candidates.push({
+                player,
+                time: Math.max(raidTime, banChanged ? banTime : 0)
+            });
+        }
+    }
+
+    hasLeaderboardSnapshot = true;
+    candidates.sort((a, b) => b.time - a.time);
+
+    const toNotify = initialLoad ? candidates.slice(0, 3) : candidates;
+    for (const { player } of toNotify) {
+        enqueueRaidNotification(player);
     }
 }
 
 function setBanNotificationCookie(playerId) {
     const now = new Date();
-    now.setTime(now.getTime() + (61 * 60 * 1000));
-    document.cookie = `banNotify_${playerId}=1; expires=${now.toUTCString()}; path=/`;
+    now.setTime(now.getTime() + (BAN_NOTIFY_WINDOW_SECONDS * 1000));
+    document.cookie = `banNotify_${playerId}=1; expires=${now.toUTCString()}; path=/; SameSite=Lax; ${location.protocol === 'https:' ? 'Secure;' : ''}`;
 }
 
 function wasNewPlayerRecentlyShown(playerId) {
@@ -514,7 +632,7 @@ function createIcon(iconClass, isSpin = false) {
 }
 
 function generateKillstreakContent(options) {
-    const { player, kills, plRank, isOnRaidStreak, shouldShowProfit, useUpgraded } = options;
+    const { player, kills, isOnRaidStreak, shouldShowProfit, useUpgraded } = options;
 
     const result = {
         text: '',
@@ -522,18 +640,26 @@ function generateKillstreakContent(options) {
         soundFile: ''
     };
 
+    const killCount = Number(kills) || 0;
     if (isOnRaidStreak || shouldShowProfit) return null;
-    if (player.banned || !player.lastRaidSurvived || kills <= 1) return null;
+    if (player.banned || !player.lastRaidSurvived || !(killCount > 1)) return null;
+
+    const safePlayer = {
+        ...player,
+        name: escapeHtml(String(player.name || 'Unknown'))
+    };
 
     if (useUpgraded) {
         const upgradedKillstreakHandler = new UpgradedKillstreakHandler();
-        result.text = upgradedKillstreakHandler.generateKillstreakText(player, kills);
-        result.soundFile = upgradedKillstreakHandler.getKillstreakSoundFile(kills);
+        result.text = upgradedKillstreakHandler.generateKillstreakText(safePlayer, killCount);
+        result.soundFile = upgradedKillstreakHandler.getKillstreakSoundFile(killCount);
     } else {
         const standardHandler = new StandardKillstreakHandler();
-        result.text = standardHandler.generateKillstreakText(player, kills);
-        result.soundFile = standardHandler.getKillstreakSoundFile(kills);
+        result.text = standardHandler.generateKillstreakText(safePlayer, killCount);
+        result.soundFile = standardHandler.getKillstreakSoundFile(killCount);
     }
+
+    if (!result.text) return null;
 
     if (result.soundFile) {
         const killStreak = new Audio(`media/sounds/killstreak/${result.soundFile}`);
@@ -551,9 +677,9 @@ class StandardKillstreakHandler {
             case kills > 2 && kills <= 4: return `${player.name} is on killing spree`;
             case kills >= 5 && kills < 8: return `${player.name} IS WICKED WITH ${kills} KILLS!`;
             case kills >= 8 && kills < 10: return `${player.name} IS UNSTOPPABLE! — ${kills} KILLS!`;
-            case kills >= 10 && kills < 12: return `${player.name} IS A TARKOV DEMON! — ${kills} KILLS!`;
-            case kills >= 13 && kills < 14: return `${player.name} IS GODLIKE! — ${kills} KILLS!`;
-            case kills > 15: return `SOMEONE STOP THIS MACHINE! — ${kills} KILLS IN ONE RAID!`;
+            case kills >= 10 && kills < 13: return `${player.name} IS A TARKOV DEMON! — ${kills} KILLS!`;
+            case kills >= 13 && kills < 15: return `${player.name} IS GODLIKE! — ${kills} KILLS!`;
+            case kills >= 15: return `SOMEONE STOP THIS MACHINE! — ${kills} KILLS IN ONE RAID!`;
             default: return '';
         }
     }
@@ -564,8 +690,8 @@ class StandardKillstreakHandler {
             case kills > 2 && kills <= 4: return '3.wav';
             case kills >= 5 && kills < 8: return '6.wav';
             case kills >= 8 && kills < 10: return '8.wav';
-            case kills >= 10 && kills < 12: return '10.wav';
-            case kills >= 13 && kills < 14: return '12.wav';
+            case kills >= 10 && kills < 13: return '10.wav';
+            case kills >= 13 && kills < 15: return '12.wav';
             case kills >= 15: return '15.wav';
             default: return '';
         }
@@ -576,7 +702,7 @@ class UpgradedKillstreakHandler {
     generateKillstreakText(player, kills) {
         switch (true) {
             case kills === 2: return `${player.name} just made double kill`;
-            case kills === 3 || kills < 6: return `${player.name} is on a <font color='#00FF40'><b>killing spree</b></font>`;
+            case kills >= 3 && kills < 6: return `${player.name} is on a <font color='#00FF40'><b>killing spree</b></font>`;
             case kills === 6: return `${player.name} is <font color='#808000'><b>WICKED SICK</b></font>`;
             case kills === 7: return `${player.name} is <font color='#00e1ff'><b>UNSTOPPABLE</b></font>`;
             case kills === 8: return `${player.name} IS GODLIKE! — ${kills} KILLS!`;
@@ -591,7 +717,7 @@ class UpgradedKillstreakHandler {
     getKillstreakSoundFile(kills) {
         switch (true) {
             case kills === 2: return '2.wav';
-            case kills === 3 || kills < 6: return '3.wav';
+            case kills >= 3 && kills < 6: return '3.wav';
             case kills === 6: return '6.wav';
             case kills === 7: return '8.wav';
             case kills === 8: return '10.wav';

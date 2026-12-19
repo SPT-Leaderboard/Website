@@ -58,12 +58,7 @@
             <div class="progress-dot-container">
                 <div class="progress-dot" id="progress-dot"></div>
             </div>
-            <div class="status-text-pre" id="status-text">Initializing...</div>
-            <div class="error-container-pre" id="error-container">
-                <div class="error-title-pre">Connection Error</div>
-                <div class="error-message-pre" id="error-message">Please check your internet connection and try again.</div>
-                <button class="retry-button-pre" id="retry-button">Retry</button>
-            </div>
+            <div class="status-text-pre" id="status-text" role="status" aria-live="polite">Initializing...</div>
         </div>
         <header>
             <nav class="navbar" role="navigation">
@@ -437,18 +432,17 @@
         </div>
         <div id="winners" class="animate">
         </div>
-        <div class="announcement-container animate__animated animate__fadeIn">
+        <div class="announcement-container animate__animated animate__fadeIn" id="announcementContainer" style="display: none;">
             <div class="announcement-wrapper">
                 <div class="video-background-event">
-                    <img src="media/event/Image1.png">
+                    <img src="media/event/Image1.png" alt="">
                 </div>
                 <div class="announcement-content">
-                    <h2 class="announcement-title">KORD Breach and Hardcore Event</h2>
-                    <div class="announcement-text">We always wanna to come up with something special for our lovely players who enjoy our project. Today, we start our small Seasonal KORD Breach Event! Pick your perks at SPTLB Network, and get on the leaderboard with a challenge! <br><br> Join our <a href="https://discord.gg/psV2PY8brW" target="_blank" class="announcement-link">Discord Server</a> to always stay updated with us!</div>
-                    <div class="announcement-signature">
-                        <span class="signature-line"></span>
-                        <span class="signature-name">With love,</span>
-                        <span class="signature-title"> SPTLB Team </span>
+                    <h2 class="announcement-title" id="announcementTitle"></h2>
+                    <div class="announcement-text" id="announcementText"></div>
+                    <div class="announcement-signature" id="announcementSignature">
+                        <span class="signature-name" id="announcementSignatureName"></span>
+                        <span class="signature-title" id="announcementSignatureTitle"></span>
                     </div>
                 </div>
             </div>
@@ -503,10 +497,10 @@
         </div>
         <div class="el-notification-container">
             <div class="empty-leaderboard-wrapper">
-                <div id="emptyLeaderboardNotification" class="animate animate__animated animate__fadeInUp" style="display: none;">
+                <div id="emptyLeaderboardNotification" class="animate animate__animated animate__fadeInUp" style="display: none;" role="status" aria-live="polite">
                     <div class="el-notification-content">
                         <div class="loading-spinner"></div>
-                        <span class="el-notification-text">Offline. Trying to get you back...</span>
+                        <span class="el-notification-text" id="emptyLeaderboardText">Offline. Trying to get you back...</span>
                     </div>
                 </div>
             </div>

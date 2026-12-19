@@ -10,7 +10,139 @@ let managedTeams = []; // Managed teams loaded from the backend (teams.json)
 let managedTeamsByMemberId = new Map();
 let managedTeamsByTag = new Map();
 let managedTeamsLoaded = false;
-const CURRENT_SEASON = 12;
+let CURRENT_SEASON = 12;
+let SEASON_END_TIMESTAMP = 0;
+let seasonConfigPromise = null;
+
+async function loadSeasonConfig() {
+    if (!seasonConfigPromise) {
+        seasonConfigPromise = (async () => {
+            try {
+                const data = await apiFetch('/api/network/functions/get_season_config.php', {
+                    cacheBust: true,
+                    showErrorToast: false,
+                    timeout: 8000
+                });
+                if (data) {
+                    const season = Number(data.season);
+                    if (Number.isFinite(season) && season > 0) {
+                        CURRENT_SEASON = season;
+                        ApiPaths.currentSeason = `/api/data/seasons/season${CURRENT_SEASON}.json`;
+                        if (isLocalhost) {
+                            ApiPaths.currentSeason = `../fallbacks/season${CURRENT_SEASON}.json`;
+                            ApiPaths.seasonPath = `../fallbacks/season`;
+                        }
+                    }
+                    const seasonEnd = Number(data.season_end);
+                    if (Number.isFinite(seasonEnd) && seasonEnd > 0) {
+                        SEASON_END_TIMESTAMP = seasonEnd;
+                    }
+                }
+            } catch (error) {
+                console.warn('[SeasonConfig] Failed to load season config:', error);
+            }
+        })();
+    }
+    return seasonConfigPromise;
+}
+
+let ANNOUNCEMENT_CONFIG = null;
+let announcementConfigPromise = null;
+
+async function loadAnnouncementConfig() {
+    const container = document.getElementById('announcementContainer');
+    if (!container) return;
+    if (!announcementConfigPromise) {
+        announcementConfigPromise = (async () => {
+            try {
+                const data = await apiFetch('/api/network/functions/get_announcement.php', {
+                    cacheBust: true,
+                    showErrorToast: false,
+                    timeout: 8000
+                });
+                if (data && typeof data === 'object') {
+                    ANNOUNCEMENT_CONFIG = data;
+                }
+            } catch (error) {
+                console.warn('[Announcement] Failed to load announcement config:', error);
+            }
+            renderAnnouncement(ANNOUNCEMENT_CONFIG);
+        })();
+    }
+    return announcementConfigPromise;
+}
+
+function renderAnnouncement(config) {
+    const container = document.getElementById('announcementContainer');
+    if (!container) return;
+
+    if (!config || !config.enabled || !String(config.title || '').trim()) {
+        container.style.display = 'none';
+        return;
+    }
+
+    const titleEl = document.getElementById('announcementTitle');
+    const textEl = document.getElementById('announcementText');
+    const signatureEl = document.getElementById('announcementSignature');
+    const signatureNameEl = document.getElementById('announcementSignatureName');
+    const signatureTitleEl = document.getElementById('announcementSignatureTitle');
+
+    if (titleEl) titleEl.textContent = String(config.title);
+
+    const appendText = (parent, value) => {
+        String(value).split('\n').forEach((part, index) => {
+            if (index > 0) parent.appendChild(document.createElement('br'));
+            if (part !== '') parent.appendChild(document.createTextNode(part));
+        });
+    };
+
+    const makeLink = (label, url) => {
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = 'announcement-link';
+        link.textContent = label;
+        return link;
+    };
+
+    if (textEl) {
+        textEl.textContent = '';
+        const text = String(config.text || '');
+        const linkText = String(config.link_text || '');
+        const linkUrl = String(config.link_url || '');
+        const linkIndex = linkUrl && linkText ? text.indexOf(linkText) : -1;
+
+        if (linkIndex !== -1) {
+            appendText(textEl, text.slice(0, linkIndex));
+            textEl.appendChild(makeLink(linkText, linkUrl));
+            appendText(textEl, text.slice(linkIndex + linkText.length));
+        } else {
+            appendText(textEl, text);
+            if (linkUrl) {
+                textEl.appendChild(document.createElement('br'));
+                textEl.appendChild(document.createElement('br'));
+                textEl.appendChild(makeLink(linkText || linkUrl, linkUrl));
+            }
+        }
+    }
+
+    const sigName = String(config.signature_name || '').trim();
+    const sigTitle = String(config.signature_title || '').trim();
+    if (signatureEl) {
+        signatureEl.style.display = (sigName || sigTitle) ? '' : 'none';
+        if (signatureNameEl) {
+            signatureNameEl.textContent = sigName;
+            signatureNameEl.style.display = sigName ? '' : 'none';
+        }
+        if (signatureTitleEl) {
+            signatureTitleEl.textContent = sigTitle;
+            signatureTitleEl.style.display = sigTitle ? '' : 'none';
+        }
+    }
+
+    container.style.display = '';
+}
 
 // DYNAMIC: Indicates when user is logged in Network or not
 let isLoggedIn = false;
@@ -104,6 +236,8 @@ async function initEngine() {
         EngineState.isOnMainPage = false;
     }
 
+    await loadSeasonConfig();
+    await loadAnnouncementConfig();
     await prepareSeasonData();
 
     // Load previous global stats from localStorage if can
@@ -172,6 +306,66 @@ async function loadPreviousSeasonWinners() {
     displayWinners(previousSeasonData);
 }
 
+let leaderboardRetryTimer = null;
+let leaderboardRetryAttempt = 0;
+let leaderboardRetrySeason = null;
+let leaderboardNeedsRetry = false;
+
+function clearLeaderboardRetry() {
+    if (leaderboardRetryTimer) {
+        clearTimeout(leaderboardRetryTimer);
+        leaderboardRetryTimer = null;
+    }
+}
+
+function setLeaderboardNotification(state, message = '') {
+    const notification = document.getElementById('emptyLeaderboardNotification');
+    if (!notification) return;
+
+    if (!state || state === 'hidden') {
+        notification.style.display = 'none';
+        return;
+    }
+
+    notification.classList.remove('state-loading', 'state-offline', 'state-error', 'state-empty');
+    notification.classList.add(`state-${state}`);
+
+    const text = document.getElementById('emptyLeaderboardText') || notification.querySelector('.el-notification-text');
+    if (text) text.textContent = message;
+
+    const spinner = notification.querySelector('.loading-spinner');
+    if (spinner) spinner.style.display = state === 'empty' ? 'none' : '';
+
+    notification.style.display = 'block';
+}
+
+function scheduleLeaderboardRetry(season) {
+    if (leaderboardRetryTimer) return;
+
+    leaderboardRetrySeason = season;
+    leaderboardNeedsRetry = true;
+
+    const delays = [3000, 6000, 12000, 30000];
+    const delay = delays[Math.min(leaderboardRetryAttempt, delays.length - 1)];
+    leaderboardRetryAttempt++;
+
+    leaderboardRetryTimer = setTimeout(() => {
+        leaderboardRetryTimer = null;
+        if (navigator.onLine === false) {
+            scheduleLeaderboardRetry(leaderboardRetrySeason);
+            return;
+        }
+        loadSeasonData(leaderboardRetrySeason);
+    }, delay);
+}
+
+window.addEventListener('online', () => {
+    if (leaderboardNeedsRetry && leaderboardRetrySeason) {
+        clearLeaderboardRetry();
+        loadSeasonData(leaderboardRetrySeason);
+    }
+});
+
 /**
  * Fetches leaderboard data for a given season from the server, processes it, and renders it.
  * Calculates player rankings via {@link calculatePlaces}
@@ -187,8 +381,8 @@ async function loadSeasonData(season) {
         return;
     }
 
-    const emptyLeaderboardNotification = document.getElementById('emptyLeaderboardNotification');
-    if (emptyLeaderboardNotification) emptyLeaderboardNotification.style.display = 'none';
+    clearLeaderboardRetry();
+    setLeaderboardNotification('hidden');
 
     EngineState.isDataReady = false;
 
@@ -198,7 +392,8 @@ async function loadSeasonData(season) {
         const data = await apiFetch(`${ApiPaths.seasonPath}${season}${ApiPaths.seasonPathEnd}`);
 
         if (!data) {
-            if (emptyLeaderboardNotification) emptyLeaderboardNotification.style.display = 'block';
+            setLeaderboardNotification('offline', 'Connection lost. Trying to reconnect...');
+            scheduleLeaderboardRetry(season);
             await resetStats();
 
             return;
@@ -210,10 +405,16 @@ async function loadSeasonData(season) {
         applyManagedTeamTags(newLeaderboardData);
 
         if (newLeaderboardData.length === 0 || (newLeaderboardData.length === 1 && Object.keys(newLeaderboardData[0]).length === 0)) {
-            if (emptyLeaderboardNotification) emptyLeaderboardNotification.style.display = 'block';
+            leaderboardNeedsRetry = false;
+            leaderboardRetryAttempt = 0;
+            setLeaderboardNotification('empty', `No players in Season ${season} yet.`);
             await resetStats();
             return;
         }
+
+        leaderboardNeedsRetry = false;
+        leaderboardRetryAttempt = 0;
+        setLeaderboardNotification('hidden');
 
         // Update everything
         leaderboardData = newLeaderboardData;
@@ -228,7 +429,8 @@ async function loadSeasonData(season) {
         }
     } catch (error) {
         console.error('Error loading season data:', error);
-        if (emptyLeaderboardNotification) emptyLeaderboardNotification.style.display = 'block';
+        setLeaderboardNotification('error', 'Could not load the leaderboard. Retrying...');
+        scheduleLeaderboardRetry(season);
 
         return;
     } finally {

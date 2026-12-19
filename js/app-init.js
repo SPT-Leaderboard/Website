@@ -1,16 +1,13 @@
 //     _____ ____  ______   __    _________    ____  __________  ____  ____  ___    ____  ____ 
-//    / ___// __ \/_  __/  / /   / ____/   |  / __ \/ ____/ __ \/ __ )/ __ \/   |  / __ \/ __ \
+//    / ___// __ \/_  __/  / /   / ____/   |  / __ \/ ____/ __ \/ __ )/ __ \/   |  / __ \/ __ \ 
 //    \__ \/ /_/ / / /    / /   / __/ / /| | / / / / __/ / /_/ / __  / / / / /| | / /_/ / / / /  
-//   ___/ / ____/ / /    / /___/ /___/ ___ |/ /_/ / /___/ _, _/ /_/ / /_/ / ___ |/ _, _/ /_/ / 
+//   ___/ / ____/ / /    / /___/ /___/ ___ |/ /_/ / /___/ _, _/ /_/ / /_/ / ___ |/ _, _/ /_/ /   
 //  /____/_/     /_/    /_____/_____/_/  |_/_____/_____/_/ |_/_____/\____/_/  |_/_/ |_/_____/  
 
 document.addEventListener('DOMContentLoaded', () => {
     const loader = document.getElementById('loader');
     const progressBar = document.getElementById('progress-dot');
     const statusText = document.getElementById('status-text');
-    const errorContainer = document.getElementById('error-container');
-    const errorMessage = document.getElementById('error-message');
-    const retryButton = document.getElementById('retry-button');
     const resources = [
         { name: "Connectivity with API", url: "/api/main/online.json", weight: 25 },
         { name: "Core Logic", url: "js/app-core.js", weight: 25 },
@@ -31,48 +28,101 @@ document.addEventListener('DOMContentLoaded', () => {
     let loadedResources = 0;
     let totalWeight = filteredResources.reduce((sum, resource) => sum + resource.weight, 0);
     let welcomeScreenInitialized = false;
+    let engineStarted = false;
+    let authStarted = false;
+    let warmupStarted = false;
+    let completing = false;
 
-    // Function to load a resource
-    function loadResource(resource, index) {
-        return new Promise((resolve, reject) => {
-            const startTime = Date.now();
-            const minLoadTime = 800 + (index * 100);
-            const isJsonFile = resource.url.endsWith('.json');
+    const onlineWaiters = new Set();
+    window.addEventListener('online', () => {
+        onlineWaiters.forEach(resolve => resolve(true));
+    });
 
-            const fetchPromise = isJsonFile
-                ? apiFetch(resource.url, {
-                    method: 'GET',
-                    cacheBust: true,
-                    showErrorToast: false,
-                    timeout: 10000
-                })
-                : fetch(resource.url, {
-                    method: 'HEAD',
-                    cache: 'no-cache'
-                }).then(response => {
-                    if (response.ok) {
-                        return true;
-                    }
-                    throw new Error(`HTTP ${response.status}`);
-                });
+    function waitForDelayOrOnline(ms) {
+        return new Promise(resolve => {
+            let settled = false;
+            const finish = (wokeByOnline = false) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeoutId);
+                onlineWaiters.delete(finish);
+                resolve(wokeByOnline);
+            };
+            const timeoutId = setTimeout(() => finish(false), ms);
+            onlineWaiters.add(finish);
+        });
+    }
 
-            fetchPromise.then(result => {
-                if (isJsonFile && result === null) {
+    function showPreloadError(message) {
+        statusText.classList.remove('fade-out', 'fade-in');
+        if (statusText.textContent !== message) {
+            statusText.textContent = message;
+        }
+        statusText.classList.add('error');
+    }
+
+    // Function to load a resource once
+    async function loadResourceOnce(resource, index) {
+        const startTime = Date.now();
+        const minLoadTime = 800 + (index * 100);
+        const isJsonFile = resource.url.endsWith('.json');
+
+        let resultPromise;
+
+        if (isJsonFile) {
+            resultPromise = apiFetch(resource.url, {
+                method: 'GET',
+                cacheBust: true,
+                showErrorToast: false,
+                timeout: 10000
+            }).then(result => {
+                if (result === null) {
                     throw new Error(`Failed to load ${resource.name}`);
                 }
-
-                const elapsedTime = Date.now() - startTime;
-                const remainingTime = Math.max(0, minLoadTime - elapsedTime);
-
-                setTimeout(async () => {
-                    loadedResources += resource.weight;
-                    await updateProgress();
-                    resolve();
-                }, remainingTime);
-            }).catch(error => {
-                reject(new Error(`Failed to load ${resource.name}: ${error.message}`));
+                return result;
             });
-        });
+        } else {
+            resultPromise = fetch(resource.url, {
+                method: 'HEAD',
+                cache: 'no-cache'
+            }).then(response => {
+                if (response.ok) {
+                    return true;
+                }
+                throw new Error(`HTTP ${response.status}`);
+            });
+        }
+
+        await resultPromise;
+
+        const elapsedTime = Date.now() - startTime;
+        const remainingTime = Math.max(0, minLoadTime - elapsedTime);
+
+        if (remainingTime > 0) {
+            await new Promise(resolve => setTimeout(resolve, remainingTime));
+        }
+    }
+
+    async function loadResourceWithRetry(resource, index) {
+        let attempt = 0;
+
+        while (true) {
+            try {
+                await loadResourceOnce(resource, index);
+                loadedResources += resource.weight;
+                await updateProgress();
+                return;
+            } catch (error) {
+                attempt++;
+                const waitSeconds = Math.min(30, Math.pow(2, Math.min(attempt - 1, 4)));
+
+                for (let secondsLeft = waitSeconds; secondsLeft > 0; secondsLeft--) {
+                    showPreloadError(`Connection error. Retrying in ${secondsLeft}s...`);
+                    const wokeByOnline = await waitForDelayOrOnline(1000);
+                    if (wokeByOnline) break;
+                }
+            }
+        }
     }
 
     async function updateProgress() {
@@ -84,37 +134,62 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (progress < 25) {
-            animateStatusText("Starting Leaderboard Engine...");
-            await initEngine();
+            if (!engineStarted) {
+                engineStarted = true;
+                animateStatusText("Starting Leaderboard Engine...");
+                await initEngine();
+            }
         } else if (progress < 60) {
-            animateStatusText("Checking User...");
-            checkAuth();
+            if (!authStarted) {
+                authStarted = true;
+                animateStatusText("Checking User...");
+                checkAuth();
+            }
         } else if (progress < 75) {
-            animateStatusText("Warming up...");
+            if (!warmupStarted) {
+                warmupStarted = true;
+                animateStatusText("Warming up...");
 
-            // UI Live data flow
-            AutoUpdater.init('autoUpdateToggle', 'timeToUpdate', 'forceUpdateRadio', 'heartbeatRadio', 'normalRadio');
+                // UI Live data flow
+                AutoUpdater.init('autoUpdateToggle', 'timeToUpdate', 'forceUpdateRadio', 'heartbeatRadio', 'normalRadio');
 
-            // system-timer
-            runTimer();
+                // system-timer
+                runTimer();
 
-            // user-search.js
-            initSearch();
-
+                // user-search.js
+                initSearch();
+            }
         } else if (progress < 90) {
             animateStatusText("Finalizing...");
-        } else {
-            animateStatusText("Waiting for an API response...");
-
-            await waitForDataReady();
-            completeLoading();
+        } else if (!completing) {
+            completing = true;
+            await finishLoading();
         }
     }
 
-    function showError(error) {
-        animateStatusText("Something went wrong. Retrying...");
-        errorMessage.textContent = error.message || "Network connection failed";
-        errorContainer.classList.add('visible');
+    async function finishLoading() {
+        while (true) {
+            animateStatusText("Waiting for an API response...");
+
+            try {
+                await waitForDataReady(15000, true);
+                break;
+            } catch (error) {
+                showPreloadError("Data is taking too long. Reconnecting...");
+
+                if (typeof loadSeasonData === 'function') {
+                    try {
+                        await loadSeasonData(CURRENT_SEASON);
+                    } catch (loadError) {
+                        console.warn('Season data recovery failed:', loadError);
+                    }
+                }
+
+                await waitForDelayOrOnline(3000);
+            }
+        }
+
+        completeLoading();
     }
 
     function completeLoading() {
@@ -132,6 +207,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function animateStatusText(newText) {
+        statusText.classList.remove('error');
+
         // Don't animate if the text is the same
         if (statusText.textContent === newText) return;
 
@@ -149,29 +226,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function init() {
-        try {
-            animateStatusText("Starting up...");
+        animateStatusText("Starting up...");
 
-            const MAX_CONCURRENT = 20;
-            for (let i = 0; i < filteredResources.length; i += MAX_CONCURRENT) {
-                const chunk = filteredResources.slice(i, i + MAX_CONCURRENT);
-                await Promise.all(chunk.map((resource, idx) =>
-                    loadResource(resource, i + idx).catch(error => {
-                        throw error;
-                    })
-                ));
-            }
-
-        } catch (error) {
-            showError(error);
+        const MAX_CONCURRENT = 20;
+        for (let i = 0; i < filteredResources.length; i += MAX_CONCURRENT) {
+            const chunk = filteredResources.slice(i, i + MAX_CONCURRENT);
+            await Promise.all(chunk.map((resource, idx) =>
+                loadResourceWithRetry(resource, i + idx)
+            ));
         }
     }
-
-    retryButton.addEventListener('click', () => {
-        errorContainer.classList.remove('visible');
-        loadedResources = 0;
-        init();
-    });
 
     init();
 });

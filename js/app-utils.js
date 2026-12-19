@@ -64,8 +64,15 @@ function initNavbar() {
         }
     }
 
+    updateNavbarOffset();
     window.addEventListener('load', updateNavbarOffset);
     window.addEventListener('resize', updateNavbarOffset);
+
+    // The stats bar changes height when its data loads or text wraps.
+    const statsBar = document.querySelector('.top-stats-bar');
+    if (statsBar && 'ResizeObserver' in window) {
+        new ResizeObserver(updateNavbarOffset).observe(statsBar);
+    }
 
     // Navbar dropdowns
     const dropdowns = document.querySelectorAll('.compact-dropdown');
@@ -112,6 +119,22 @@ function initNavbar() {
                     dropdown.querySelector('.compact-toggle')?.setAttribute('aria-expanded', 'false');
                     dropdown.querySelector('.compact-menu')?.classList.remove('show');
                 }, 100);
+            }
+        });
+    });
+
+    // Close open dropdowns with the Escape key.
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('.compact-dropdown').forEach(dropdown => {
+            const toggle = dropdown.querySelector('.compact-toggle');
+            const menu = dropdown.querySelector('.compact-menu');
+            if (menu && menu.classList.contains('show')) {
+                toggle?.setAttribute('aria-expanded', 'false');
+                menu.classList.remove('show');
+                if (dropdown.contains(document.activeElement)) {
+                    toggle?.focus();
+                }
             }
         });
     });
@@ -548,7 +571,7 @@ async function getCustomProfileSettings(profileId) {
  * @param {timeout} timeout - Timeout for the callback if for some reason data doesn't load or function never calls back
  * @returns {void}
  */
-function waitForDataReady(timeout = 15000) {
+function waitForDataReady(timeout = 15000, silent = false) {
     return new Promise((resolve, reject) => {
         const startTime = Date.now();
 
@@ -559,7 +582,9 @@ function waitForDataReady(timeout = 15000) {
             } else if (Date.now() - startTime > timeout) {
                 clearInterval(intervalId);
 
-                showToast(`We waited for an API too long. Aborting.`, 'error');
+                if (!silent) {
+                    showToast(`We waited for an API too long. Aborting.`, 'error');
+                }
                 reject(new Error('Data ready timeout'));
             }
         }, 500);
