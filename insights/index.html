@@ -43,6 +43,10 @@
                         <span class="dropdown-arrow"><i class="fa-solid fa-caret-down"></i></span>
                     </button>
                     <div class="compact-menu">
+                        <a href="/global/" class="compact-item">
+                            <span class="item-icon"><i class="fa-solid fa-trophy"></i></span>
+                            <span>Global Leaderboard</span>
+                        </a>
                         <a href="/meta/" class="compact-item">
                             <span class="item-icon"><i class="fa-solid fa-gun"></i></span>
                             <span>Weapon Meta</span>
@@ -69,16 +73,39 @@
                 </a>
             </div>
         </nav>
-        <h1 style="margin-top: 150px;" class="animate__animated animate__fadeInDown">Data Report</h1>
+        <h1 class="page-title animate__animated animate__fadeInDown">Data Report</h1>
+        <p class="page-subtitle">All-time community statistics across every recorded season.</p>
         <div class="top-stats-bar">
             <div class="live-data-label" id="serverStatus">Getting API Status...</div>
         </div>
-        <div class="tab-content active" id="general">
+        <div class="insights-toolbar">
+            <div class="insights-tabs" role="tablist" aria-label="Insight sections">
+                <button class="insights-tab active" type="button" role="tab" aria-selected="true" aria-controls="general" data-tab="general">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Overview</span>
+                </button>
+                <button class="insights-tab" type="button" role="tab" aria-selected="false" aria-controls="maps" data-tab="maps">
+                    <i class="fa-solid fa-map"></i>
+                    <span>Maps</span>
+                </button>
+            </div>
+            <div class="insights-actions">
+                <span class="insights-meta" id="insights-meta" aria-live="polite">Loading data...</span>
+                <button class="insights-refresh" id="insights-refresh" type="button" title="Reload insights data">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </div>
+        <div class="insights-notice" id="insights-notice" role="status" aria-live="polite">
+            <span class="spinner"></span>
+            <span id="insights-notice-text">Loading insights...</span>
+        </div>
+        <main class="insights-content" id="insights-content">
+        <div class="tab-content active" id="general" role="tabpanel" aria-label="Overview">
             <div class="container">
-                <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-community'></i> Players
-                    </h2>
+                <div class="card card--wide">
+                    <h2 class="card-title">Players</h2>
                     <div class="stats-grid">
                         <div class="stat-item">
                             <span class="stat-label">Overall Raids Recorded</span>
@@ -116,139 +143,108 @@
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-group'></i> PMC/SCAV Raid Distribution
-                    </h2>
+                    <h2 class="card-title">PMC/SCAV Raid Distribution</h2>
                     <div class="chart-container">
                         <canvas id="pmcScavChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-bar-chart-big'></i> Survival Rate Distribution
-                    </h2>
+                    <h2 class="card-title">Survival Rate Distribution</h2>
                     <div class="chart-container">
                         <canvas id="survivalRateChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-sword-alt'></i> K/D Distribution
-                    </h2>
+                    <h2 class="card-title">K/D Distribution</h2>
                     <div class="chart-container">
                         <canvas id="kdRatioChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-user-id-card'></i> Account Types
-                    </h2>
+                    <h2 class="card-title">Account Types</h2>
                     <div class="chart-container">
                         <canvas id="accountTypesChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-user-square'></i> PMC Sides
-                    </h2>
+                    <h2 class="card-title">PMC Sides</h2>
                     <div class="chart-container">
                         <canvas id="pmcSidesChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-blur'></i> PMC Level Distribution
-                    </h2>
+                    <h2 class="card-title">PMC Level Distribution</h2>
                     <div class="chart-container">
                         <canvas id="levelsChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-medal-star'></i> Prestige Distribution
-                    </h2>
+                    <h2 class="card-title">Prestige Distribution</h2>
                     <div class="chart-container">
                         <canvas id="prestigeChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-pulse'></i> Average Lifetime Distribution
-                    </h2>
+                    <h2 class="card-title">Average Lifetime Distribution</h2>
                     <div class="chart-container">
                         <canvas id="lifetimeChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-bullseye'></i> Longest Shots Distribution
-                    </h2>
+                    <h2 class="card-title">Longest Shots Distribution</h2>
                     <div class="chart-container">
                         <canvas id="longestShotsChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-body'></i> Hits Distribution
-                    </h2>
+                    <h2 class="card-title">Hits Distribution</h2>
                     <div class="chart-container">
                         <canvas id="hitDistributionChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-swap-horizontal'></i> Trader Loyalty Distribution
-                    </h2>
+                    <h2 class="card-title">Trader Loyalty Distribution</h2>
                     <div class="chart-container">
                         <canvas id="traderPopularityChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-dollar'></i> Trader Sales Sum Distribution
-                    </h2>
+                    <h2 class="card-title">Trader Sales Sum Distribution</h2>
                     <div class="chart-container">
                         <canvas id="salesSumChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-target'></i> Playstyle Distribution
-                    </h2>
+                    <h2 class="card-title">Playstyle Distribution</h2>
                     <div class="chart-container">
                         <canvas id="playstyleChart"></canvas>
                     </div>
                 </div>
                 <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-face-alt-2'></i> Boss Kills Distribution
-                    </h2>
+                    <h2 class="card-title">Boss Kills Distribution</h2>
                     <div class="chart-container">
                         <canvas id="bossKillsChart"></canvas>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="tab-content" id="maps">
-            <div class="container">
-                <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-location-alt-2'></i> Map Popularity
-                    </h2>
-                    <div class="chart-container">
+        <div class="tab-content" id="maps" role="tabpanel" aria-label="Maps">
+            <div class="container container--single">
+                <div class="card card--wide">
+                    <h2 class="card-title">Map Popularity</h2>
+                    <div class="chart-container chart-container--tall">
                         <canvas id="mapsChart"></canvas>
                     </div>
                 </div>
-                <div class="card">
-                    <h2 class="card-title">
-                        <i class='bx  bxs-street-view'></i> Map Raid Distribution
-                    </h2>
+                <div class="card card--wide">
+                    <h2 class="card-title">Map Raid Distribution</h2>
                     <div class="map-stats" id="map-stats">
                         <!-- Maps -->
                     </div>
                 </div>
             </div>
         </div>
+        </main>
         <footer class="modern-footer">
             <div class="footer-content">
                 <div class="footer-brand">

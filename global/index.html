@@ -81,12 +81,23 @@
         <h1 style="margin-top: 180px;" class="animate__animated animate__fadeInDown">SPT Leaderboard</h1>
         <p id="status"></p>
         <div class="leaderboard-controls">
-            <div class="search-container">
-                <div class="search-type-toggle">
-                    <button class="search-type-btn active" data-type="name">By Name</button>
+            <div class="search-container" id="playerSearchContainer">
+                <div class="player-search-box">
+                    <span class="player-search-icon" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+                    <input type="text" id="playerSearch" placeholder="Search by name, team, profile ID, or paste a profile link..." autocomplete="off" spellcheck="false" aria-label="Search players by name, team, profile ID, or profile link" />
+                    <span class="player-search-detect" id="searchDetectPill" hidden>
+                        <span id="searchDetectText">Profile ID</span>
+                    </span>
+                    <button id="clearSearch" type="button" aria-label="Clear search" title="Clear search (Esc)" hidden>
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <input type="text" id="playerSearch" placeholder="Find player by name..." />
-                <button id="clearSearch">Clear</button>
+                <div class="player-search-status" id="searchStatus" aria-live="polite">
+                    <span class="player-search-hint" id="searchStatusHint"><kbd>Ctrl</kbd><kbd>K</kbd> to search · name, team, profile ID, or profile link</span>
+                    <span class="player-search-count" id="searchStatusCount" hidden></span>
+                </div>
             </div>
             <div class="sort-container">
                 <label for="sortSelect">Sort by:</label>

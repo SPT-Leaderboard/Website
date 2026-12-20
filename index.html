@@ -73,6 +73,10 @@
                             <span class="dropdown-arrow"><i class="fa-solid fa-caret-down"></i></span>
                         </button>
                         <div class="compact-menu">
+                            <a href="global/" class="compact-item">
+                                <span class="item-icon"><i class="fa-solid fa-trophy"></i></span>
+                                <span>Global Leaderboard</span>
+                            </a>
                             <a href="meta/" class="compact-item">
                                 <span class="item-icon"><i class="fa-solid fa-gun"></i></span>
                                 <span>Weapon Meta</span>
@@ -449,13 +453,23 @@
         </div>
         <p id="status"></p>
         <div class="leaderboard-controls">
-            <div class="search-container">
-                <div class="search-type-toggle">
-                    <button class="search-type-btn active" data-type="name">By Name</button>
-                    <button class="search-type-btn" data-type="id">By ID</button>
+            <div class="search-container" id="playerSearchContainer">
+                <div class="player-search-box">
+                    <span class="player-search-icon" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+                    <input type="text" id="playerSearch" placeholder="Search by name, team, profile ID, or paste a profile link..." autocomplete="off" spellcheck="false" aria-label="Search players by name, team, profile ID, or profile link" />
+                    <span class="player-search-detect" id="searchDetectPill" hidden>
+                        <span id="searchDetectText">Profile ID</span>
+                    </span>
+                    <button id="clearSearch" type="button" aria-label="Clear search" title="Clear search (Esc)" hidden>
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <input type="text" id="playerSearch" placeholder="Find player by name..." />
-                <button id="clearSearch">Clear</button>
+                <div class="player-search-status" id="searchStatus" aria-live="polite">
+                    <span class="player-search-hint" id="searchStatusHint"><kbd>Ctrl</kbd><kbd>K</kbd> to search · name, team, profile ID, or profile link</span>
+                    <span class="player-search-count" id="searchStatusCount" hidden></span>
+                </div>
             </div>
             <div class="controls-toolset">
                 <div class="auto-update-control">
@@ -473,26 +487,29 @@
                 </div>
             </div>
         </div>
-        <table id="leaderboardTable">
-            <thead>
-                <tr>
-                    <th data-sort="rank">Rank</th>
-                    <th>Team</th>
-                    <th data-sort="name">Name</th>
-                    <th data-sort="lastPlayed">Last Seen</th>
-                    <th>Profile</th>
-                    <th>Standing</th>
-                    <th data-sort="totalRaids">PMC/SCAV Raids</th>
-                    <th data-sort="survivedToDiedRatio">SR</th>
-                    <th data-sort="killToDeathRatio">KDR</th>
-                    <th data-sort="averageLifeTime">Life Time</th>
-                    <th data-sort="totalScore">Skill</th>
-                    <th>SPT</th>
-                </tr>
-            </thead>
-            <tbody>
-            </tbody>
-        </table>
+        <p class="leaderboard-scroll-hint" aria-hidden="true">Swipe sideways to see all columns</p>
+        <div class="leaderboard-table-wrap" id="leaderboardTableWrap">
+            <table id="leaderboardTable" aria-label="Season leaderboard">
+                <thead>
+                    <tr>
+                        <th scope="col" data-sort="rank" aria-sort="none"><button class="sort-button" type="button">Rank<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="team" aria-sort="none"><button class="sort-button" type="button">Team<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="name" aria-sort="none"><button class="sort-button" type="button">Name<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="lastPlayed" aria-sort="none"><button class="sort-button" type="button">Last Seen<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col">Profile</th>
+                        <th scope="col">Standing</th>
+                        <th scope="col" data-sort="totalRaids" aria-sort="none"><button class="sort-button" type="button">PMC/SCAV Raids<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="survivedToDiedRatio" aria-sort="none"><button class="sort-button" type="button">SR<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="killToDeathRatio" aria-sort="none"><button class="sort-button" type="button">KDR<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="averageLifeTime" aria-sort="none"><button class="sort-button" type="button">Life Time<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="totalScore" aria-sort="descending"><button class="sort-button" type="button">Skill<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col">SPT</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
         <div id="seasonTimer"> Season ends in: <span id="timerDisplay"></span>
         </div>
         <div class="el-notification-container">
