@@ -216,12 +216,15 @@ document.addEventListener('DOMContentLoaded', async function () {
     document.getElementById('caliberFilter').addEventListener('change', filterWeapons);
 });
 
-async function runWeaponBuilder() {
-    let weaponLoader = document.getElementById('weapon-loader-text');
+function setWeaponLoaderText(text) {
+    const weaponLoader = document.getElementById('weapon-loader-text');
+    if (weaponLoader) weaponLoader.textContent = text;
+}
 
+async function runWeaponBuilder() {
     try {
-        weaponLoader.innerHTML = `Getting weapons...`;
-        
+        setWeaponLoaderText('Getting weapons...');
+
         const weaponData = await apiFetch(ApiPaths.weaponStatsPath, {
             method: 'GET',
             cacheBust: true,
@@ -229,36 +232,57 @@ async function runWeaponBuilder() {
             timeout: 10000
         });
 
-        if (weaponData !== null) {
-            await processWeaponData(weaponData);
-
-            weaponLoader.innerHTML = `Awaiting Leaderboard Engine...`;
-            await initEngine();
-
-            weaponLoader.innerHTML = `Waiting for API...`;
-            await waitForDataReady()
-            
-            loadEquipmentData(weaponLoader);
+        if (!weaponData || typeof weaponData !== 'object') {
+            setWeaponLoaderText('Could not load weapon data. Check your connection and refresh the page.');
+            return;
         }
+
+        await processWeaponData(weaponData);
+
+        // Show weapon cards right away; attachment and player data load afterwards
+        renderWeaponCards(allWeapons);
+        filterWeapons();
+
+        // The leaderboard engine only adds player links, so a failure here must not hide the cards
+        try {
+            await initEngine();
+            await waitForDataReady();
+        } catch (error) {
+            console.warn('Leaderboard engine not ready, showing weapons without player links:', error);
+        }
+
+        await loadEquipmentData();
     } catch (error) {
         console.error("Error in runWeaponBuilder:", error);
+        renderWeaponsLoadError();
     }
 }
 
-async function loadEquipmentData(weaponLoader) {
-    apiFetch(ApiPaths.equipmentBlobStatsPath, {
-        method: 'GET',
-        cacheBust: true,
-        showErrorToast: true,
-        timeout: 10000
-    }).then(data => {
-        if (data !== null) {
-            allEquipmentData = data;
-            weaponLoader.innerHTML = `Awaiting attachments data...`;
-            
-            processWeaponDataWithAttachments(data);
-        }
-    });
+function renderWeaponsLoadError() {
+    const container = document.getElementById('weaponsContainer');
+    if (container) {
+        container.innerHTML = '<div class="weapons-empty">Could not load weapon data. Check your connection and refresh the page.</div>';
+    }
+}
+
+async function loadEquipmentData() {
+    try {
+        const data = await apiFetch(ApiPaths.equipmentBlobStatsPath, {
+            method: 'GET',
+            cacheBust: true,
+            showErrorToast: false,
+            timeout: 10000
+        });
+
+        if (!data || typeof data !== 'object') return;
+
+        allEquipmentData = data;
+        processWeaponDataWithAttachments(data);
+        filterWeapons();
+    } catch (error) {
+        // Attachment analytics are optional
+        console.warn('Attachments data unavailable, showing weapons without attachment analytics:', error);
+    }
 }
 
 async function processWeaponData(weaponData) {
@@ -437,7 +461,8 @@ function filterWeapons() {
         const weaponSubCat = card.dataset.subCategory;
         const weaponCaliber = card.dataset.caliber;
 
-        const nameMatch = weaponName.includes(searchTerm);
+        const nameMatch = weaponName.includes(searchTerm) ||
+            (card.dataset.caliber || '').toLowerCase().includes(searchTerm);
         const mainCatMatch = mainCategory === 'all' ||
             weaponMainCat.toLowerCase() === mainCategory.toLowerCase();
         const subCatMatch = subCategory === 'all' ||
@@ -446,7 +471,7 @@ function filterWeapons() {
             weaponCaliber.toLowerCase() === caliber.toLowerCase();
 
         card.style.display = (nameMatch && mainCatMatch && subCatMatch && caliberMatch)
-            ? 'block' : 'none';
+            ? '' : 'none';
     });
 }
 
@@ -490,6 +515,7 @@ function populateCalibers() {
 
     // If main category is All, show all calibers
     if (mainCategory === 'all') {
+        caliberSelect.disabled = false;
         const allCalibers = new Set();
         allWeapons.forEach(weapon => {
             if (weapon.caliber && weapon.caliber !== "") {
@@ -861,7 +887,7 @@ async function processWeaponDataWithAttachments(equipmentData) {
         }
 
         // Sort attachments by count
-        const loadoutCount = weapon.loadoutCount || 1;
+        const loadoutCount = Number(weapon.loadoutCount) || 0;
         const sortedAttachments = Object.entries(attachmentCounts)
             .sort((a, b) => b[1] - a[1])
             .map(([id, count]) => ({
