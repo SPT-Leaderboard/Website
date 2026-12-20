@@ -1382,15 +1382,59 @@ function handleCountSelect(event) {
 // #endregion
 
 // #region Weapons Render
+// Collapse duplicate Stattrack weapons
+function normalizeWeaponEntries(modWeaponStats) {
+    const groups = new Map();
+
+    for (const [weaponName, weaponData] of Object.entries(modWeaponStats || {})) {
+        if (!weaponData || typeof weaponData !== 'object') continue;
+
+        const cleanedName = cleanWeaponNameFunc(weaponName) || weaponName;
+        const originalId = weaponData.originalId ? String(weaponData.originalId) : '';
+        const groupKey = originalId ? `id:${originalId}` : `name:${cleanedName.toLowerCase()}`;
+        const existing = groups.get(groupKey);
+
+        if (!existing) {
+            groups.set(groupKey, {
+                name: cleanedName,
+                data: {
+                    ...weaponData,
+                    stats: { ...(weaponData.stats || {}) }
+                }
+            });
+            continue;
+        }
+
+        const existingStats = existing.data.stats || (existing.data.stats = {});
+        for (const [statName, value] of Object.entries(weaponData.stats || {})) {
+            if (typeof value === 'number' && Number.isFinite(value)) {
+                const currentValue = Number(existingStats[statName]) || 0;
+                existingStats[statName] = Math.max(currentValue, value);
+            } else if (!(statName in existingStats)) {
+                existingStats[statName] = value;
+            }
+        }
+
+        for (const [field, value] of Object.entries(weaponData)) {
+            if (field === 'stats') continue;
+            if (existing.data[field] === undefined || existing.data[field] === null || existing.data[field] === '') {
+                existing.data[field] = value;
+            }
+        }
+    }
+
+    return Array.from(groups.values());
+}
+
 async function renderWeaponList(playerId, modWeaponStats) {
     const weaponsContainer = document.getElementById('weapons-container');
     if (!weaponsContainer) return;
 
     const playerWeapons = modWeaponStats?.[playerId] || {};
 
-    const sortedWeapons = Object.entries(playerWeapons)
-        .filter(([, weaponData]) => (weaponData?.stats?.kills || 0) > 0)
-        .sort((a, b) => (b[1].stats?.kills || 0) - (a[1].stats?.kills || 0));
+    const sortedWeapons = normalizeWeaponEntries(playerWeapons)
+        .filter(({ data }) => (data?.stats?.kills || 0) > 0)
+        .sort((a, b) => (b.data.stats?.kills || 0) - (a.data.stats?.kills || 0));
 
     if (sortedWeapons.length === 0) {
         weaponsContainer.innerHTML = '';
@@ -1398,9 +1442,7 @@ async function renderWeaponList(playerId, modWeaponStats) {
         return;
     }
 
-    const weaponItemsHTML = sortedWeapons.map(([weaponName, weaponData]) => {
-        // Clean weapon names from stars
-        const cleanWeaponName = cleanWeaponNameFunc(weaponName);
+    const weaponItemsHTML = sortedWeapons.map(({ name: cleanWeaponName, data: weaponData }) => {
         const safeWeaponName = escapeHtml(cleanWeaponName);
         const iconUrl = cleanWeaponName
             ? `media/weapon_icons/${encodeURIComponent(cleanWeaponName)}.webp`
@@ -1479,15 +1521,15 @@ function getBestWeapon(modWeaponStats) {
     let maxKills = 0;
     let bestWeapon = null;
 
-    for (const [weaponName, weaponData] of Object.entries(modWeaponStats)) {
+    for (const { name, data: weaponData } of normalizeWeaponEntries(modWeaponStats)) {
         const kills = weaponData?.stats?.kills || 0;
 
         // Found best weapon by kills and assign data
         if (kills > maxKills) {
             maxKills = kills;
             bestWeapon = {
-                name: cleanWeaponNameFunc(weaponName),
                 ...weaponData,
+                name,
             };
         }
     }
