@@ -262,7 +262,7 @@ function setSearchStatus(parsed, visibleCount, totalCount, isEmptyResult = false
 
     if (isEmptyResult || visibleCount === 0) {
         PlayerSearchUI.status.classList.add('is-empty');
-        PlayerSearchUI.hint.innerHTML = 'No results — try a different name, team tag, or profile ID · <kbd>Esc</kbd> clears';
+        PlayerSearchUI.hint.innerHTML = 'No results - try a different name, team tag, or profile ID · <kbd>Esc</kbd> clears';
         PlayerSearchUI.count.textContent = totalCount > 0 ? 'No matching players' : 'No players loaded';
         return;
     }

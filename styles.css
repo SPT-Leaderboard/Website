@@ -385,8 +385,9 @@ h1 {
 .navbar {
     position: fixed;
     top: calc(var(--top-stats-height, 70px));
-    left: 50%;
-    transform: perspective(1px) translateX(-50%);
+    left: 0;
+    right: 0;
+    margin-inline: auto;
     width: fit-content;
     max-width: min(1200px, calc(100% - 24px));
     box-sizing: border-box;
@@ -489,7 +490,7 @@ h1 {
     gap: 10px;
     flex-grow: 1;
     justify-content: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 .compact-dropdown {
@@ -872,6 +873,7 @@ h1 {
     .navbar-compact-menu {
         justify-content: flex-end;
         gap: 6px;
+        flex-wrap: wrap;
     }
 
     .compact-toggle {
@@ -3119,13 +3121,15 @@ input[type="checkbox"]:checked:hover {
 }
 
 .video-background-event img {
-    transform: translate(-20%, -15%);
-    min-width: 100%;
-    min-height: 100%;
-    width: auto;
-    height: auto;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    filter: blur(6px) brightness(0.35);
+    object-position: center bottom;
+    filter: blur(4px) brightness(0.35);
 }
 
 .video-background-event video {
@@ -3629,9 +3633,8 @@ input[type="checkbox"]:checked:hover {
 }
 
 .profile-section::before {
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px) saturate(200%);
-    -webkit-backdrop-filter: blur(20px) saturate(200%);
+    backdrop-filter: blur(20px) saturate(150%) brightness(0.8);
+    -webkit-backdrop-filter: blur(20px) saturate(150%) brightness(0.8);
     content: '';
     border-radius: var(--border-default);
     position: absolute;
@@ -3696,12 +3699,12 @@ input[type="checkbox"]:checked:hover {
 }
 
 .player-overview-scav {
-    color: #ffa66b;
+    color: var(--text-light);
     background: linear-gradient(145deg, rgba(255, 166, 107, 0.15), rgba(255, 174, 107, 0.08));
 }
 
 .player-overview-pmc {
-    color: #4ecdc4;
+    color: var(--text-light);
     background: linear-gradient(145deg, rgba(78, 205, 196, 0.15), rgba(78, 205, 196, 0.08));
 }
 
@@ -4387,20 +4390,20 @@ input[type="checkbox"]:checked:hover {
 }
 
 .level-badge.pmc {
-    color: #9ab8e8;
-    border-color: #5a7aae;
+    color: var(--text-light);
+    border-color: #5a7aae3b;
     background: linear-gradient(145deg, #ffffff08, #ffffff12);
 }
 
 .level-badge.scav {
-    color: #e8b89a;
-    border-color: #ae7a5a;
+    color: var(--text-light) !important;
+    border-color: #ae7a5a3b;
     background: linear-gradient(145deg, #ffffff08, #ffffff12);
 }
 
 .level-badge.discord {
-    color: #b9bbff;
-    border-color: #5865f2;
+    color: var(--text-light);
+    border-color: #5865f23b;
     background: linear-gradient(145deg, #ffffff08, #ffffff12);
 }
 
@@ -4443,14 +4446,9 @@ input[type="checkbox"]:checked:hover {
     right: -15px;
     width: 50px;
     height: 50px;
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    backdrop-filter: blur(5px);
-    border-radius: var(--border-50);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     z-index: 2;
 }
 
@@ -6332,9 +6330,7 @@ input[type="checkbox"]:checked:hover {
     height: 100%;
     background: linear-gradient(90deg,
             transparent 0%,
-            rgba(99, 102, 241, 0.04) 20%,
-            rgba(139, 92, 246, 0.05) 40%,
-            rgba(30, 144, 255, 0.08) 80%,
+            rgba(169, 212, 255, 0.08) 80%,
             transparent 100%);
     animation: loading-shimmer 1s ease-in-out infinite;
     z-index: 1;
@@ -7488,13 +7484,14 @@ input[type="checkbox"]:checked:hover {
 
 .quest-card {
     background: var(--glass-bg);
-    border-radius: 16px;
-    padding: 20px;
+    border-radius: var(--border-default);
+    padding: 24px;
     border: 1px solid var(--glass-border);
     backdrop-filter: blur(10px);
-    transition: all 0.3s ease-in-out;
+    transition: border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out, transform 0.3s ease-in-out;
     position: relative;
     overflow: hidden;
+    isolation: isolate;
 }
 
 .quest-card:hover {
@@ -7504,89 +7501,64 @@ input[type="checkbox"]:checked:hover {
         0 0 0 1px rgba(100, 255, 218, 0.1);
 }
 
-.quest-card.completed {
-    border-color: rgba(16, 185, 129, 0.3);
-    background: linear-gradient(145deg, rgba(16, 185, 129, 0.1), rgba(255, 255, 255, 0.05));
-}
-
-.quest-card.in-progress {
-    border-color: rgba(245, 158, 11, 0.3);
-    background: linear-gradient(145deg, rgba(245, 158, 11, 0.1), rgba(255, 255, 255, 0.05));
-}
-
-.quest-header {
-    display: flex;
-    align-items: flex-start;
-    gap: 15px;
-    margin-bottom: 15px;
-}
-
-.quest-image {
-    width: 60px;
-    height: 60px;
-    border-radius: var(--border-default);
+.quest-bg-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    border: 2px solid var(--glass-border);
-    background: rgba(0, 0, 0, 0.3);
-    flex-shrink: 0;
-    transition: all 0.3s ease-in-out;
+    object-position: center right;
+    opacity: 0.2;
+    filter: saturate(0.8);
+    transform: scale(1.04);
+    transition: opacity 0.8s ease-in-out, transform 0.8s ease-in-out;
+    pointer-events: none;
+    z-index: 0;
+    -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.6) 40%, rgba(0, 0, 0, 0.08) 80%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.6) 40%, rgba(0, 0, 0, 0.08) 80%, transparent 100%);
 }
 
-.quest-card:hover .quest-image {
-    transform: scale(1.05);
-    border-color: rgba(255, 255, 255, 0.2);
+.quest-card:hover .quest-bg-image {
+    opacity: 0.32;
+    transform: scale(1.08);
 }
 
-.quest-info {
-    flex: 1;
+.quest-card.completed .quest-bg-image {
+    opacity: 0.1;
+    filter: saturate(0.6) brightness(0.8);
+}
+
+.quest-card.completed:hover .quest-bg-image {
+    opacity: 0.16;
+}
+
+.quest-card.in-progress .quest-bg-image,
+.quest-card.not-accepted .quest-bg-image {
+    opacity: 0.28;
+    filter: saturate(0.92) brightness(1.1);
+}
+
+.quest-card.in-progress:hover .quest-bg-image,
+.quest-card.not-accepted:hover .quest-bg-image {
+    opacity: 0.4;
 }
 
 .quest-name {
-    font-size: 0.9rem;
-    font-weight: 600;
+    position: relative;
+    z-index: 1;
+    font-size: 1.4rem;
+    font-weight: 700;
     color: var(--text-light);
-    margin-bottom: 5px;
-    line-height: 1.3;
-}
-
-.quest-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 10px;
-    border-radius: var(--border-default);
-    font-size: 0.8rem;
-    font-weight: 600;
-    backdrop-filter: blur(10px);
-}
-
-.status-completed {
-    background: rgba(16, 185, 129, 0.2);
-    color: #10b981;
-    border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.status-in-progress {
-    background: rgba(245, 158, 11, 0.2);
-    color: #f59e0b;
-    border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-.quest-card.not-accepted {
-    border-color: var(--glass-border);
-    background: linear-gradient(145deg, rgba(148, 163, 184, 0.1), rgba(255, 255, 255, 0.05));
-    opacity: 0.8;
-}
-
-.status-not-accepted {
-    background: rgba(148, 163, 184, 0.2);
-    color: #94a3b8;
-    border: 1px solid var(--glass-border);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin-bottom: 6px;
+    max-width: 85%;
 }
 
 .quest-timeline {
-    margin-top: 15px;
-    padding-top: 15px;
+    position: relative;
+    z-index: 1;
+    padding-top: 12px;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
@@ -7610,6 +7582,20 @@ input[type="checkbox"]:checked:hover {
 .timeline-value.time-ago {
     color: var(--accent-teal);
     font-size: 0.8rem;
+}
+
+.quest-state.completed {
+    color: #10b981;
+    font-weight: 600;
+}
+
+.quest-state.in-progress {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+.quest-state.available {
+    color: #94a3b8;
 }
 
 .quests-stats {
@@ -7685,17 +7671,17 @@ input[type="checkbox"]:checked:hover {
 }
 
 .search-input::placeholder {
-    color: var(--text-muted);
+    color: var(--text-light);
 }
 
 .quest-counter {
     font-size: 0.9rem;
-    color: var(--text-muted);
+    color: var(--text-light);
     margin-left: auto;
 }
 
 .quest-counter span {
-    color: var(--accent-teal);
+    color: var(--text-white);
     font-weight: 600;
 }
 
@@ -10261,9 +10247,7 @@ input[type="checkbox"]:checked:hover {
         smoothScroll 0.3s ease;
 }
 
-.comment-form {
-
-}
+.comment-form {}
 
 .comment-input {
     width: 100%;

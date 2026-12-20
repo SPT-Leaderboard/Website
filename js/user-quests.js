@@ -249,23 +249,32 @@ async function createQuestsHTML(quests) {
 
             return `
                 <div class="quest-card ${quest.status}" style="animation-delay: ${index * 0.05}s">
-                    <div class="quest-header">
-                        <img src="${correctImageUrl}" 
-                             alt="${quest.name}" 
-                             class="quest-image"
-                             loading="lazy">
-                        <div class="quest-info">
-                            <div class="quest-name">${quest.name}</div>
-                            <div class="quest-status status-${quest.status}">
-                                ${quest.statusText}
-                            </div>
-                        </div>
-                    </div>
+                    <img src="${correctImageUrl}"
+                         alt=""
+                         class="quest-bg-image"
+                         loading="lazy"
+                         aria-hidden="true">
+                    <div class="quest-name">${quest.name}</div>
                     <div class="quest-timeline">
                         ${quest.isNotAccepted ? `
                             <div class="timeline-item">
                                 <span class="timeline-label">Status:</span>
-                                <span class="timeline-value" style="color: #94a3b8;">Available</span>
+                                <span class="timeline-value quest-state available">Available</span>
+                            </div>
+                        ` : quest.isCompleted ? `
+                            ${quest.accept_time > 0 ? `
+                                <div class="timeline-item">
+                                    <span class="timeline-label">Accepted:</span>
+                                    <span class="timeline-value time-ago">${formatLastPlayedRaid(quest.accept_time)}</span>
+                                </div>
+                            ` : ''}
+                            <div class="timeline-item">
+                                <span class="timeline-label">Status:</span>
+                                <span class="timeline-value quest-state completed">Completed</span>
+                            </div>
+                            <div class="timeline-item">
+                                <span class="timeline-label">Completed:</span>
+                                <span class="timeline-value">${new Date(quest.finish_time * 1000).toLocaleDateString()}</span>
                             </div>
                         ` : `
                             ${quest.accept_time > 0 ? `
@@ -273,23 +282,11 @@ async function createQuestsHTML(quests) {
                                     <span class="timeline-label">Accepted:</span>
                                     <span class="timeline-value time-ago">${formatLastPlayedRaid(quest.accept_time)}</span>
                                 </div>
-                            ` : quest.isCompleted ? `
-                                <div class="timeline-item">
-                                    <span class="timeline-label">Completed:</span>
-                                    <span class="timeline-value time-ago">${formatLastPlayedRaid(quest.finish_time)}</span>
-                                </div>
                             ` : ''}
-                            ${quest.isCompleted ? `
-                                <div class="timeline-item">
-                                    <span class="timeline-label">Complete Date:</span>
-                                    <span class="timeline-value">${new Date(quest.finish_time * 1000).toLocaleDateString()}</span>
-                                </div>
-                            ` : `
-                                <div class="timeline-item">
-                                    <span class="timeline-label">Status:</span>
-                                    <span class="timeline-value" style="color: #f59e0b;">Active</span>
-                                </div>
-                            `}
+                            <div class="timeline-item">
+                                <span class="timeline-label">Status:</span>
+                                <span class="timeline-value quest-state in-progress">In Progress</span>
+                            </div>
                         `}
                     </div>
                 </div>
