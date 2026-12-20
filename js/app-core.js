@@ -997,9 +997,25 @@ async function displaySimpleLeaderboard(data) {
         if (!player.banned) {
             // For lastGame
             if (window.heartbeatMonitor.isOnline(player.id)) {
-                lastGame = `<span class="player-status-lb ${playerStatus.statusClass}">${playerStatus.statusText} <div id="blink"></div></span>`
+                const isInRaid = playerStatus.status === 'in_raid' || playerStatus.status === 'in_transit';
+
+                if (isInRaid) {
+                    lastGame = `<span class="player-status-lb ${playerStatus.statusClass}">
+            ${playerStatus.statusText}
+            <span class="raid-dots">
+                <span class="r-dot"></span>
+                <span class="r-dot"></span>
+                <span class="r-dot"></span>
+            </span>
+        </span>`;
+                } else {
+                    lastGame = `<span class="player-status-lb ${playerStatus.statusClass}">
+            ${playerStatus.statusText}
+            <span id="blink"></span>
+        </span>`;
+                }
             } else {
-                const lastOnlineTime = !heartbeatMonitor.isOnline(player.id) && window.heartbeatMonitor.getLastOnlineTime(playerStatus.lastUpdate || player.absoluteLastTime);
+                const lastOnlineTime = window.heartbeatMonitor.getLastOnlineTime(playerStatus.lastUpdate || player.absoluteLastTime);
 
                 lastGame = `<span class="last-online-time">${lastOnlineTime}</span>`;
             }
@@ -1015,11 +1031,17 @@ async function displaySimpleLeaderboard(data) {
                 <em class="fa-solid fa-triangle-exclamation" style="color:rgba(255, 110, 100, 1);"></em>
                 <span class="tooltiptext">Profile is banned</span>
             </div>`;
-        } else if (player?.suspicious && !player.isCasual) {
+        } else if (player?.suspicious && !player.isCasual && !player.isHardcore) {
             badge = `
             <div class="badge-lb tooltip">
                 <em class="fa-solid fa-triangle-exclamation" style="color:rgb(255, 214, 100);"></em>
                 <span class="tooltiptext">Marked as suspicious by SkillIssueDetector™ (Beta)</span>
+            </div>`;
+        } else if (player.isHardcore) {
+            badge = `
+            <div class="badge-lb tooltip">
+                <img src="../media/legacy/icon_kia.png" width="30" height="30">
+                <span class="tooltiptext">Player is in Hardcore Mode</span>
             </div>`;
         } else {
             const boostValue = player.boostPerc || 0;
@@ -1074,9 +1096,9 @@ async function displaySimpleLeaderboard(data) {
             <td><button class="main-button" onclick="copyProfile('${player.id}')"> Share <i class="fa-solid fa-share-from-square"></i> </button></td>
             <td>${badge}</td>
             <td>${player.pmcRaids} / ${player.scavRaids ?? 0} (${player.pmcRaids + player.scavRaids ?? 0})</td>
-            <td>${player.survivalRate}%</td>
-            <td>${player.killToDeathRatio}</td>
-            <td>${formatSeconds(player.averageLifeTime)}</td>
+            <td class="${player.survivedToDiedRatioClass}">${player.survivalRate}%</td>
+            <td class="${player.killToDeathRatioClass}">${player.killToDeathRatio}</td>
+            <td class="${player.averageLifeTimeClass}">${formatSeconds(player.averageLifeTime)}</td>
             <td>${!player.totalScore || player.totalScore <= 0 ? 'Calibrating...' : player.totalScore.toFixed(3)} ${!player.totalScore || player.totalScore <= 0 ? '' : `(${rankLabel})`}</td>
             <td>${escapeHtml(player.sptVer)}</td>
         `
@@ -1103,6 +1125,24 @@ async function displaySimpleLeaderboard(data) {
 
     EngineState.isDataReady = true;
 }
+
+/**
+ * Re-renders the leaderboard with the current display settings.
+ * Used after a settings toggle changes the rendering mode or the casual filter.
+ */
+async function rerenderLeaderboard() {
+    if (typeof EngineState === 'undefined' || !EngineState.isOnMainPage) return;
+    if (typeof leaderboardData === 'undefined' || !Array.isArray(leaderboardData) || leaderboardData.length === 0) return;
+    if (EngineState.isRenderingLeaderboard) return;
+
+    if (SettingsHelper.get('lbToggle')) {
+        await displaySimpleLeaderboard(leaderboardData);
+    } else {
+        await displayLeaderboard(leaderboardData);
+    }
+}
+
+window.rerenderLeaderboard = rerenderLeaderboard;
 
 /**
  * Returns an array of text (date) depending on when was Unix timestamp set to

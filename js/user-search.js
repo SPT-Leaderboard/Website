@@ -418,8 +418,9 @@ function isEditableTarget(target) {
 }
 
 function isAnyModalOpen() {
-    return Boolean(document.querySelector('.modal.active')) ||
-        document.getElementById('playerProfileModal')?.classList.contains('active');
+    return Boolean(document.querySelector('#universalModal.active')) ||
+        document.getElementById('playerProfileModal')?.classList.contains('active') ||
+        document.getElementById('teamModal')?.classList.contains('active');
 }
 
 function initSearch() {

@@ -425,7 +425,7 @@ function isEditableTarget(target) {
 
 document.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
-    const modalOpen = Boolean(document.querySelector('.modal.active'));
+    const modalOpen = Boolean(document.querySelector('#universalModal.active'));
 
     if ((e.ctrlKey || e.metaKey) && key === 'k' && !e.altKey) {
         if (modalOpen) return;
