@@ -602,21 +602,222 @@ async function displayLeaderboard(data) {
     mainTable.replaceChild(tempTableBody, currentTableBody);
     tempTableBody.style.display = '';
 
-    const tableClickHandler = (e) => {
-        if (e.target.closest('.player-name-wrapper')) {
-            openProfile(e.target.closest('.player-name-wrapper').dataset.playerId);
-        }
-        const teamCell = e.target.closest('.teamtag');
-        if (teamCell && teamCell.dataset.team) {
-            openTeam(teamCell.dataset.team);
-        }
-    };
+    mainTable.removeEventListener('click', handleLeaderboardRowClick);
+    mainTable.addEventListener('click', handleLeaderboardRowClick);
 
-    mainTable.removeEventListener('click', tableClickHandler);
-    mainTable.addEventListener('click', tableClickHandler);
+    if (typeof window.refreshPlayerSearch === 'function') {
+        window.refreshPlayerSearch();
+    }
+
+    applyLeaderboardSort();
 
     EngineState.isRenderingLeaderboard = false;
 }
+
+/**
+ * One click handler for both the full and the simple leaderboard rows.
+ */
+function handleLeaderboardRowClick(e) {
+    const playerCell = e.target.closest('.player-name-wrapper, .player-name[data-player-id]');
+    if (playerCell && playerCell.dataset.playerId) {
+        openProfile(playerCell.dataset.playerId);
+    }
+    const teamCell = e.target.closest('.teamtag');
+    if (teamCell && teamCell.dataset.team) {
+        openTeam(teamCell.dataset.team);
+    }
+}
+
+// Rank cell with a medal style for the top three places
+function getRankCellHTML(player) {
+    const rankNumber = Number(player.rank);
+    const topClass = Number.isInteger(rankNumber) && rankNumber >= 1 && rankNumber <= 3
+        ? ` rank-${rankNumber}`
+        : '';
+    return `<td class="rank${topClass}"><span class="rank-chip">${escapeHtml(String(player.rank ?? '-'))}</span></td>`;
+}
+
+// #region Leaderboard sorting
+const LEADERBOARD_SORT_STORAGE_KEY = 'sptlbLeaderboardSort';
+const LEADERBOARD_SORT_DEFAULT_DIRECTIONS = {
+    rank: 'asc',
+    team: 'asc',
+    name: 'asc',
+    lastPlayed: 'desc',
+    totalRaids: 'desc',
+    survivedToDiedRatio: 'desc',
+    killToDeathRatio: 'desc',
+    averageLifeTime: 'desc',
+    totalScore: 'desc'
+};
+
+const LeaderboardSort = {
+    key: 'totalScore',
+    direction: 'desc',
+    initialized: false
+};
+
+function loadLeaderboardSortPreference() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(LEADERBOARD_SORT_STORAGE_KEY) || 'null');
+        if (saved && Object.prototype.hasOwnProperty.call(LEADERBOARD_SORT_DEFAULT_DIRECTIONS, saved.key) &&
+            (saved.direction === 'asc' || saved.direction === 'desc')) {
+            LeaderboardSort.key = saved.key;
+            LeaderboardSort.direction = saved.direction;
+        }
+    } catch (error) {
+        // Ignore unreadable storage and keep the default order
+    }
+}
+
+function saveLeaderboardSortPreference() {
+    try {
+        localStorage.setItem(LEADERBOARD_SORT_STORAGE_KEY, JSON.stringify({
+            key: LeaderboardSort.key,
+            direction: LeaderboardSort.direction
+        }));
+    } catch (error) {
+        // Storage can be full or blocked; sorting still works for this page view
+    }
+}
+
+function getLeaderboardSortValue(player, key) {
+    if (!player) return null;
+    const numeric = (value) => {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : null;
+    };
+
+    switch (key) {
+        case 'rank': {
+            const rank = Number(player.rank);
+            return Number.isFinite(rank) ? rank : null;
+        }
+        case 'team':
+            return player.teamTag ? String(player.teamTag).trim() : null;
+        case 'name':
+            return player.name ? String(player.name) : null;
+        case 'lastPlayed': {
+            const value = numeric(player.lastPlayed) ?? numeric(player.absoluteLastTime);
+            return value && value > 0 ? value : null;
+        }
+        case 'totalRaids': {
+            const raids = (numeric(player.pmcRaids) || 0) + (numeric(player.scavRaids) || 0);
+            return Number.isFinite(raids) ? raids : null;
+        }
+        case 'survivedToDiedRatio':
+            return numeric(player.survivalRate);
+        case 'killToDeathRatio':
+            return numeric(player.killToDeathRatio);
+        case 'averageLifeTime':
+            return numeric(player.averageLifeTime);
+        case 'totalScore': {
+            const score = numeric(player.totalScore);
+            return score !== null && score > 0 ? score : null;
+        }
+        default:
+            return null;
+    }
+}
+
+function compareLeaderboardValues(a, b, direction) {
+    const aMissing = a === null || a === undefined || a === '';
+    const bMissing = b === null || b === undefined || b === '';
+    if (aMissing && bMissing) return 0;
+    if (aMissing) return 1;
+    if (bMissing) return -1;
+
+    if (typeof a === 'number' && typeof b === 'number') {
+        return direction === 'asc' ? a - b : b - a;
+    }
+
+    const result = String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true });
+    return direction === 'asc' ? result : -result;
+}
+
+function applyLeaderboardSort() {
+    const tbody = document.querySelector('#leaderboardTable tbody');
+    if (!tbody) return;
+
+    const allRows = Array.from(tbody.children).filter(child => child.tagName === 'TR');
+    const dataRows = allRows.filter(row => !row.classList.contains('search-empty-row'));
+    const extraRows = allRows.filter(row => row.classList.contains('search-empty-row'));
+
+    const lookup = new Map();
+    if (typeof leaderboardData !== 'undefined' && Array.isArray(leaderboardData)) {
+        leaderboardData.forEach(player => {
+            if (player && player.id) lookup.set(String(player.id), player);
+        });
+    }
+
+    const entries = dataRows.map((row, index) => {
+        const id = row.querySelector('[data-player-id]')?.getAttribute('data-player-id');
+        return {
+            row,
+            index,
+            player: id ? lookup.get(String(id)) : null
+        };
+    });
+
+    entries.sort((a, b) => {
+        const aValue = getLeaderboardSortValue(a.player, LeaderboardSort.key);
+        const bValue = getLeaderboardSortValue(b.player, LeaderboardSort.key);
+        const result = compareLeaderboardValues(aValue, bValue, LeaderboardSort.direction);
+        return result !== 0 ? result : a.index - b.index;
+    });
+
+    const fragment = document.createDocumentFragment();
+    entries.forEach(entry => fragment.appendChild(entry.row));
+    extraRows.forEach(row => fragment.appendChild(row));
+    tbody.appendChild(fragment);
+
+    updateLeaderboardSortHeaders();
+}
+
+function updateLeaderboardSortHeaders() {
+    document.querySelectorAll('#leaderboardTable thead th[data-sort]').forEach(th => {
+        const isActive = th.dataset.sort === LeaderboardSort.key;
+        const sortValue = isActive
+            ? (LeaderboardSort.direction === 'asc' ? 'ascending' : 'descending')
+            : 'none';
+        th.setAttribute('aria-sort', sortValue);
+    });
+}
+
+function setLeaderboardSort(key) {
+    if (!Object.prototype.hasOwnProperty.call(LEADERBOARD_SORT_DEFAULT_DIRECTIONS, key)) return;
+
+    if (LeaderboardSort.key === key) {
+        LeaderboardSort.direction = LeaderboardSort.direction === 'asc' ? 'desc' : 'asc';
+    } else {
+        LeaderboardSort.key = key;
+        LeaderboardSort.direction = LEADERBOARD_SORT_DEFAULT_DIRECTIONS[key];
+    }
+
+    saveLeaderboardSortPreference();
+    applyLeaderboardSort();
+}
+
+function initLeaderboardSorting() {
+    const table = document.getElementById('leaderboardTable');
+    if (!table) return;
+
+    loadLeaderboardSortPreference();
+
+    table.querySelectorAll('thead th[data-sort] .sort-button').forEach(button => {
+        button.addEventListener('click', () => {
+            const th = button.closest('th[data-sort]');
+            if (th) setLeaderboardSort(th.dataset.sort);
+        });
+    });
+
+    updateLeaderboardSortHeaders();
+    applyLeaderboardSort();
+    LeaderboardSort.initialized = true;
+}
+
+document.addEventListener('DOMContentLoaded', initLeaderboardSorting);
+// #endregion
 
 // Extracted row rendering
 function createPlayerRow(player) {
@@ -738,7 +939,7 @@ function createPlayerRow(player) {
     const rankLabel = player.isCasual ? 'Casual' : getRankLabel(player.totalScore);
 
     row.innerHTML = `
-        <td class="rank">${player.rank}</td>
+        ${getRankCellHTML(player)}
         <td class="teamtag" data-team="${escapeHtml(player.teamTag ? player.teamTag : ``)}">${player.teamTag ? `[${escapeHtml(player.teamTag)}]` : ``}</td>
         <td class="player-name-wrapper" data-player-id="${player.id || '0'}">
                 ${`<img loading="lazy" class="lb-profile-picture" src="${player.profilePicture || `/api/data/pmc_avatars/${player.permaLink}` || 'media/default_avatar.png'}" onerror="this.src='media/default_avatar.png';"  alt="Avatar"/>`}
@@ -864,7 +1065,7 @@ async function displaySimpleLeaderboard(data) {
         const rankLabel = player.isCasual ? 'Casual' : getRankLabel(player.totalScore);
 
         row.innerHTML = `
-            <td class="rank">${player.rank}</td>
+            ${getRankCellHTML(player)}
             <td class="teamtag" data-team="${escapeHtml(player.teamTag ? player.teamTag : ``)}">${player.teamTag ? `[${escapeHtml(player.teamTag)}]` : ``}</td>
             <td class="player-name" style="height: 33px;" data-player-id="${player.id || '0'}">
                 <span>${escapeHtml(player.name)}</span>
@@ -890,16 +1091,15 @@ async function displaySimpleLeaderboard(data) {
     mainTable.replaceChild(tempTableBody, currentTableBody);
     tempTableBody.style.display = '';
 
-    // Add click handlers for player names
-    mainTable.addEventListener('click', (e) => {
-        if (e.target.closest('.player-name-wrapper')) {
-            openProfile(e.target.closest('.player-name-wrapper').dataset.playerId);
-        }
-        const teamCell = e.target.closest('.teamtag');
-        if (teamCell && teamCell.dataset.team) {
-            openTeam(teamCell.dataset.team);
-        }
-    });
+    // One shared click handler, so repeated renders do not stack handlers
+    mainTable.removeEventListener('click', handleLeaderboardRowClick);
+    mainTable.addEventListener('click', handleLeaderboardRowClick);
+
+    if (typeof window.refreshPlayerSearch === 'function') {
+        window.refreshPlayerSearch();
+    }
+
+    applyLeaderboardSort();
 
     EngineState.isDataReady = true;
 }
