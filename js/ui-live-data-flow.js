@@ -23,13 +23,16 @@ const AutoUpdater = (() => {
     let forceUpdateRadio;
     let normalRadio;
     let isUpdating = false;
+    let isPaused = false;
 
     function startUpdateTimer() {
         clearInterval(updateTimer);
         updateTimeDisplay();
 
+        if (isPaused) return;
+
         updateTimer = setInterval(async () => {
-            if (isUpdating) return;
+            if (isUpdating || isPaused) return;
 
             timeLeft--;
             updateTimeDisplay();
@@ -62,6 +65,16 @@ const AutoUpdater = (() => {
 
         if (!autoUpdateEnabled) {
             timeToUpdateSpan.innerHTML = `Auto-update disabled`;
+            return;
+        }
+
+        if (isPaused) {
+            timeToUpdateSpan.innerHTML = `
+                <span class="update-status">
+                    <span class="status-dot normal"></span>
+                    Paused while searching
+                </span>
+            `;
             return;
         }
 
@@ -148,13 +161,41 @@ const AutoUpdater = (() => {
             setCookie('autoUpdateEnabled', enabled);
             if (autoUpdateToggle) autoUpdateToggle.checked = enabled;
 
-            if (enabled && (updateMode === 'force' || updateMode === 'normal')) {
+            if (enabled && !isPaused && (updateMode === 'force' || updateMode === 'normal')) {
                 timeLeft = updateInterval;
                 startUpdateTimer();
             } else {
                 clearInterval(updateTimer);
             }
             updateTimeDisplay();
+        },
+
+        /**
+         * Temporarily pause updates without changing preference
+         */
+        pause() {
+            if (isPaused) return;
+            isPaused = true;
+            clearInterval(updateTimer);
+            updateTimeDisplay();
+        },
+
+        /**
+         * Resumes updates after pause()
+         */
+        resume() {
+            if (!isPaused) return;
+            isPaused = false;
+            if (autoUpdateEnabled && (updateMode === 'force' || updateMode === 'normal')) {
+                timeLeft = updateInterval;
+                startUpdateTimer();
+            } else {
+                updateTimeDisplay();
+            }
+        },
+
+        isPaused() {
+            return isPaused;
         },
 
         /**
@@ -170,7 +211,7 @@ const AutoUpdater = (() => {
             if (forceUpdateRadio) forceUpdateRadio.checked = (mode === 'force');
             if (normalRadio) normalRadio.checked = (mode === 'normal');
 
-            if (autoUpdateEnabled) {
+            if (autoUpdateEnabled && !isPaused) {
                 timeLeft = updateInterval;
                 startUpdateTimer();
             }
