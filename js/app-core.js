@@ -628,13 +628,9 @@ function handleLeaderboardRowClick(e) {
     }
 }
 
-// Rank cell with a medal style for the top three places
+// Rank cell
 function getRankCellHTML(player) {
-    const rankNumber = Number(player.rank);
-    const topClass = Number.isInteger(rankNumber) && rankNumber >= 1 && rankNumber <= 3
-        ? ` rank-${rankNumber}`
-        : '';
-    return `<td class="rank${topClass}"><span class="rank-chip">${escapeHtml(String(player.rank ?? '-'))}</span></td>`;
+    return `<td class="rank"><span class="rank-chip">${escapeHtml(String(player.rank ?? '-'))}</span></td>`;
 }
 
 // #region Leaderboard sorting

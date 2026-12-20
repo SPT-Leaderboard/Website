@@ -289,6 +289,11 @@ function renderProfileRaidStreak(raids) {
 
     if (!streakContainer) return;
 
+    if (streak <= 0) {
+        streakContainer.innerHTML = '';
+        return;
+    }
+
     streakContainer.innerHTML = `
         <div class="profile-raid-streak-badge">
             <i class="fa-solid fa-fire-flame-curved"></i>
@@ -300,9 +305,20 @@ function renderProfileRaidStreak(raids) {
 function calculateRaidStreak(raids) {
     const activeDays = [...new Set(raids
         .map(raid => getRaidDayKey(raid.absoluteLastTime))
-        .filter(Boolean))];
+        .filter(Boolean))]
+        .sort()
+        .reverse();
 
     if (!activeDays.length) return 0;
+
+    const latestDay = new Date(`${activeDays[0]}T00:00:00`);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const daysSinceLastRaid = Math.round((today - latestDay) / 86400000);
+
+    if (!Number.isFinite(daysSinceLastRaid) || daysSinceLastRaid > 1) {
+        return 0;
+    }
 
     let streak = 1;
     for (let index = 1; index < activeDays.length; index++) {

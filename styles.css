@@ -227,6 +227,33 @@ html {
     }
 }
 
+.bp-skeleton {
+    display: inline-block;
+    border-radius: 3px;
+    vertical-align: middle;
+    background: linear-gradient(90deg,
+            rgba(148, 163, 184, 0.1) 25%,
+            rgba(148, 163, 184, 0.22) 50%,
+            rgba(148, 163, 184, 0.1) 75%);
+    background-size: 200% 100%;
+    animation: bpSkeletonShimmer 1.3s linear infinite;
+}
+
+@keyframes bpSkeletonShimmer {
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: -200% 0;
+    }
+}
+
+.skeleton-wide {
+    width: 12em;
+    height: 1em;
+}
+
 body {
     font-family: "Noto Sans", sans-serif;
     background-image:
@@ -357,21 +384,24 @@ h1 {
 }
 
 #seasonTimer {
+    position: fixed;
     display: none;
+    top: calc(var(--top-stats-height, 70px));
     font-size: 16px;
     font-weight: 600;
     text-shadow: var(--glass-shadow);
+    box-shadow: var(--glass-shadow);
+    font-family: 'Bender Bold';
     color: var(--text-light);
-    background: var(--glass-bg);
+    background-color: rgba(10, 25, 47, 0.72);
+    backdrop-filter: blur(14px) saturate(160%);
     border: 1px solid var(--glass-border);
-    padding: 5px 10px;
+    padding: 10px 18px;
     border-radius: var(--border-small);
-    position: fixed;
-    top: calc(var(--top-stats-height, 70px));
     right: 20px;
     z-index: 5;
-    backdrop-filter: blur(30px);
     user-select: none;
+    transition: top 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease, background-color 0.3s ease;
 }
 
 #timerDisplay {
@@ -1894,15 +1924,14 @@ td:nth-child(4) {
 .player-name-wrapper-main {
     font-size: 1.2rem;
     font-weight: 600;
-    display: inline-flex;
+    display: contents;
     align-items: center;
-    gap: 4px;
 }
 
 .player-name-wrapper {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 10px;
 }
 
 .username-icon {
@@ -1933,15 +1962,14 @@ td:nth-child(4) {
 .lb-profile-picture {
     width: 45px;
     height: 45px;
-    border-radius: var(--border-50);
-    border: 2px solid rgba(132, 210, 255, 0.8);
+    border-radius: var(--border-default);
+    border: 1px solid var(--glass-border);
     object-fit: cover;
     transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .player-name-wrapper:hover .lb-profile-picture {
     border-color: #84d2ff;
-    transform: scale(1.08);
 }
 
 /* Styling scorings by color */
@@ -4620,7 +4648,7 @@ input[type="checkbox"]:checked:hover {
     align-items: center;
     gap: 6px;
     padding: 4px 12px;
-    border-radius: var(--border-large);
+    border-radius: var(--border-default);
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
@@ -5530,7 +5558,6 @@ input[type="checkbox"]:checked:hover {
 }
 
 .stat-comparison-card.record-holder {
-    border: 1px solid var(--accent-teal) !important;
     background: linear-gradient(135deg,
             rgba(100, 255, 218, 0.1) 0%,
             var(--glass-bg) 70%) !important;
@@ -5587,7 +5614,7 @@ input[type="checkbox"]:checked:hover {
 }
 
 .record-player-stat .record-value {
-    color: var(--accent-teal);
+    color: var(--text-white);
 }
 
 .record-average-stat .record-value {
@@ -6588,7 +6615,7 @@ input[type="checkbox"]:checked:hover {
 }
 
 .last-raid-feed:hover .last-raid-full-background img {
-    filter: blur(1px) brightness(0.8);
+    filter: blur(0.5px) brightness(0.8);
     transform: scale(1.05);
 }
 
@@ -6610,8 +6637,11 @@ input[type="checkbox"]:checked:hover {
     width: 100%;
     height: 100%;
     z-index: -1;
-    opacity: 0.25;
+    opacity: 0.28;
     transition: opacity 0.5s ease;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.6) 38%, rgba(0, 0, 0, 0.08) 75%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.6) 38%, rgba(0, 0, 0, 0.08) 75%, transparent 100%);
 }
 
 
@@ -6620,7 +6650,7 @@ input[type="checkbox"]:checked:hover {
     height: 100%;
     object-fit: cover;
     object-position: center;
-    filter: blur(2px) brightness(0.7);
+    filter: blur(0.5px) brightness(0.72);
     transition: all 0.3s ease-in-out;
 }
 
@@ -11786,7 +11816,7 @@ input[type="checkbox"]:checked:hover {
 
 .comparison-text {
     padding: 4px 8px;
-    border-radius: var(--border-default);
+    border-radius: var(--border-small);
     background: rgba(0, 0, 0, 0.1);
     display: inline-block;
 }

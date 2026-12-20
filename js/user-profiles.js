@@ -830,20 +830,6 @@ async function showPublicProfile(container, player) {
                             <div class="stats-grid">
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${formatInt(player.currentWinstreak)} <div class="stat-trend" id="trend-winstreak"></div></div>
-                                    </div>
-                                    <div class="stat-label">Current Raid Streak</div>
-                                    <div class="stat-comparison" id="compare-winstreak"></div>
-                                </div>
-                                <div class="stat-card">
-                                    <div class="stat-value-wrapper">
-                                        <div class="stat-value">${formatInt(player.longestShot)}m <div class="stat-trend" id="trend-longestShot"></div></div>
-                                    </div>
-                                    <div class="stat-label">Longest Shot</div>
-                                    <div class="stat-comparison" id="compare-longestShot"></div>
-                                </div>
-                                <div class="stat-card">
-                                    <div class="stat-value-wrapper">
                                         <div class="stat-value">${formatInt(player.pmcKills)} <div class="stat-trend" id="trend-pmcKills"></div></div>
                                     </div>
                                     <div class="stat-label">PMC Kills</div>
@@ -858,17 +844,31 @@ async function showPublicProfile(container, player) {
                                 </div>
                                 <div class="stat-card">
                                     <div class="stat-value-wrapper">
-                                        <div class="stat-value">${formatInt(player.bossesKilled)} <div class="stat-trend" id="trend-bossesKilled"></div></div>
-                                    </div>
-                                    <div class="stat-label">Boss Kills</div>
-                                    <div class="stat-comparison" id="compare-bossesKilled"></div>
-                                </div>
-                                <div class="stat-card">
-                                    <div class="stat-value-wrapper">
                                         <div class="stat-value">${formatInt(player.damage)} <div class="stat-trend" id="trend-damage"></div></div>
                                     </div>
                                     <div class="stat-label">Dmg Dealt</div>
                                     <div class="stat-comparison" id="compare-damage"></div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-value-wrapper">
+                                        <div class="stat-value">${formatInt(player.currentWinstreak)} <div class="stat-trend" id="trend-winstreak"></div></div>
+                                    </div>
+                                    <div class="stat-label">Current Raid Streak</div>
+                                    <div class="stat-comparison" id="compare-winstreak"></div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-value-wrapper">
+                                        <div class="stat-value">${formatInt(player.longestShot)}m <div class="stat-trend" id="trend-longestShot"></div></div>
+                                    </div>
+                                    <div class="stat-label">Longest Shot</div>
+                                    <div class="stat-comparison" id="compare-longestShot"></div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-value-wrapper">
+                                        <div class="stat-value">${formatInt(player.bossesKilled)} <div class="stat-trend" id="trend-bossesKilled"></div></div>
+                                    </div>
+                                    <div class="stat-label">Boss Kills</div>
+                                    <div class="stat-comparison" id="compare-bossesKilled"></div>
                                 </div>
                             </div>
                             <div class="recent-raids-stats" id="recent-raids-stats"></div>
@@ -2275,6 +2275,13 @@ function renderDetailedStatus(player) {
     return ``;
 }
 
+const AVERAGE_TOLERANCE_PERCENT = 15;
+const MAX_COMPARISON_PERCENT = 500;
+
+function formatComparisonPercent(value) {
+    return Math.min(Math.round(value), MAX_COMPARISON_PERCENT).toString();
+}
+
 function updateSummaryTrends(comparisons) {
     const statMappings = {
         winstreak: { value: comparisons.winstreak, element: 'trend-winstreak', compare: 'compare-winstreak' },
@@ -2297,22 +2304,22 @@ function updateSummaryTrends(comparisons) {
             trendElement.innerHTML = '<i class="fa-solid fa-play fa-rotate-270"></i>';
             trendElement.className = 'stat-trend trend-up';
             if (compareElement) {
-                compareElement.innerHTML = `<span class="comparison-text positive">+${comparison.percentage.toFixed(1)}% above average</span>`;
+                compareElement.innerHTML = `<span class="comparison-text positive">+${formatComparisonPercent(comparison.percentage)}% above average</span>`;
                 compareElement.style.display = 'block';
             }
         } else if (comparison.isLower) {
             trendElement.innerHTML = '<i class="fa-solid fa-play fa-rotate-90"></i>';
             trendElement.className = 'stat-trend trend-down';
             if (compareElement) {
-                compareElement.innerHTML = `<span class="comparison-text negative">${comparison.percentage.toFixed(1)}% below average</span>`;
+                compareElement.innerHTML = `<span class="comparison-text negative">${formatComparisonPercent(comparison.percentage)}% below average</span>`;
                 compareElement.style.display = 'block';
             }
         } else {
             trendElement.innerHTML = '<i class="fas fa-minus trend-equal"></i>';
             trendElement.className = 'stat-trend trend-neutral';
             if (compareElement) {
-                compareElement.innerHTML = `<span class="comparison-text neutral">Equal to average</span>`;
-                compareElement.style.display = 'block';
+                compareElement.innerHTML = '';
+                compareElement.style.display = 'none';
             }
         }
 
@@ -2345,13 +2352,15 @@ window.addEventListener('globalAveragesReady', (event) => {
 function calculateComparison(globalAverage, playerValue) {
     const difference = playerValue - globalAverage;
     const percentage = globalAverage > 0 ? (difference / globalAverage) * 100 : 0;
+    const absPercentage = Math.abs(percentage);
+    const withinTolerance = absPercentage <= AVERAGE_TOLERANCE_PERCENT;
 
     return {
         difference: difference,
-        percentage: Math.abs(percentage),
-        isHigher: difference > 0,
-        isLower: difference < 0,
-        isEqual: difference === 0,
+        percentage: absPercentage,
+        isHigher: !withinTolerance && difference > 0,
+        isLower: !withinTolerance && difference < 0,
+        isEqual: withinTolerance,
         globalAverage: globalAverage
     };
 }
