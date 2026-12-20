@@ -1,5 +1,6 @@
 .leaderboard-controls {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: 1rem;
     align-items: center;
@@ -10,15 +11,16 @@
 }
 
 .search-container {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    flex: 1 1 440px;
+    width: auto;
+    min-width: 280px;
 }
 
 #playerSearch {
     flex: 1;
     min-width: 0;
-    padding: 0.6rem 0.9rem;
+    padding: 14px 0;
+    font-size: 0.9rem;
 }
 
 .sort-container {
@@ -106,6 +108,11 @@
     }
 
     .search-container {
+        flex-basis: auto;
+    }
+
+    .search-container {
+        flex-basis: 100%;
         width: 100%;
     }
 
