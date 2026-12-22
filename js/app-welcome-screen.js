@@ -75,7 +75,6 @@ function createWelcomeOverlay(showcasePlayers, stats) {
             <div class="season-end-layout">
                 <div class="season-stats-column">
                     <div class="season-header">
-                    <img class="season-welcome-banner" src="/media/cord_breach/banner.jpg" alt="" aria-hidden="true">
                         <h1>Welcome to SPTLB</h1>
                         <p class="season-end-subtitle">With everlasting <span class="animated-text-glitch" id="journey-text"> </span></p>
                         <div class="welcome-description">
