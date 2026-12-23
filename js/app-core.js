@@ -199,7 +199,9 @@ const ApiPaths = {
     achievementsDataPath: `achievements/js/compiledAchData.json`,
     achievementsCustomDataPath: `achievements/js/compiledAchSEData.json`,
     equipmentBlobStatsPath: `../api/data/pmc_equipment_blob/equipment_history_blob.json`,
-    teamsPath: '/api/network/functions/teams/public_teams.php'
+    teamsPath: '/api/network/functions/teams/public_teams.php',
+    playerPerksPath: '/api/network/functions/get_player_perks.php',
+    perksCatalogPath: '/api/main/client/data/perks.json'
 };
 
 // Paths for local files if testing locally

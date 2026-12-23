@@ -53,6 +53,45 @@ const TRADER_DISPLAY = [
 
 // Badges
 let currentProfileBadgeState = null;
+
+// build seasonal perks
+function buildSeasonalPerksHTML(perks) {
+    if (!Array.isArray(perks) || perks.length === 0) return '';
+    const tiles = perks.map(perk => {
+        const imageUrl = String(perk.imageUrl || '');
+        const name = String(perk.name || 'Unknown perk');
+        const points = perk.points === null || perk.points === undefined
+            ? ''
+            : `<span class="seasonal-perk-points">${escapeHtml(String(perk.points))} pts</span>`;
+        const type = perk.type
+            ? `<span class="seasonal-perk-type">${escapeHtml(String(perk.type))}</span>`
+            : '';
+        const description = perk.description
+            ? `<div class="seasonal-perk-description">${escapeHtml(String(perk.description))}</div>`
+            : '';
+        return `
+            <div class="seasonal-perk-tile" tabindex="0" aria-label="${escapeHtml(name)}">
+                <div class="seasonal-perk-icon">
+                    <i class="fa-solid fa-star"></i>
+                    ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+                </div>
+                <div class="seasonal-perk-tooltip">
+                    <div class="seasonal-perk-head">
+                        <span class="seasonal-perk-name">${escapeHtml(name)}</span>
+                        ${type}
+                        ${points}
+                    </div>
+                    ${description}
+                </div>
+            </div>`;
+    }).join('');
+
+    return `
+        <div class="seasonal-perks-block">
+            <div class="seasonal-perks-title">Seasonal Perks</div>
+            <div class="seasonal-perks-list">${tiles}</div>
+        </div>`;
+}
 let allBadgesEscHandler = null;
 
 
@@ -348,6 +387,16 @@ async function showPublicProfile(container, player) {
         return;
     }
 
+    // Seasonal perks
+    let seasonalPerks = [];
+    try {
+        seasonalPerks = await getPlayerSeasonalPerks(player.id);
+    } catch (error) {
+        seasonalPerks = [];
+    }
+    player.seasonalPerks = seasonalPerks;
+    const seasonalPerksHTML = buildSeasonalPerksHTML(seasonalPerks);
+
     // Render name
     const name = renderUsernameHTML(player, true);
 
@@ -557,6 +606,8 @@ async function showPublicProfile(container, player) {
                             </div>
                         </div>`
             : ''}
+
+                ${seasonalPerksHTML}
 
                 <div class="badges">${badgesHTML}</div>
             </div>

@@ -565,6 +565,88 @@ async function getCustomProfileSettings(profileId) {
     return data;
 }
 
+let seasonalPerksCatalogCache = null;
+
+/**
+ * Loads the seasonal perks
+ * @returns {Promise<Map<string, Object>>} perk ID
+ */
+async function getSeasonalPerksCatalog() {
+    if (seasonalPerksCatalogCache) return seasonalPerksCatalogCache;
+    const data = await apiFetch(ApiPaths.perksCatalogPath, {
+        cacheBust: false,
+        showErrorToast: false,
+        timeout: 10000
+    });
+    const catalog = new Map();
+    if (data && typeof data === 'object') {
+        Object.values(data).forEach(list => {
+            if (!Array.isArray(list)) return;
+            list.forEach(perk => {
+                if (perk && perk.id) {
+                    catalog.set(String(perk.id).toLowerCase(), perk);
+                }
+            });
+        });
+    }
+    seasonalPerksCatalogCache = catalog;
+    return catalog;
+}
+
+/**
+ * Fetches the seasonal perk
+ * @param {string} profileId - profile ID
+ * @returns {Promise<Array<Object>>} Text and icon
+ */
+async function getPlayerSeasonalPerks(profileId) {
+    const [data, catalog] = await Promise.all([
+        apiFetch(ApiPaths.playerPerksPath, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: { profileId: profileId },
+            cacheBust: false,
+            showErrorToast: false,
+            timeout: 10000
+        }),
+        getSeasonalPerksCatalog().catch(() => new Map())
+    ]);
+
+    let saved = Array.isArray(data?.perks) ? data.perks : [];
+
+    // localhost stuff
+    if (typeof isLocalhost !== 'undefined' && isLocalhost && saved.length === 0 && catalog.size > 0) {
+        const allPerks = Array.from(catalog.values());
+        let seed = 0;
+        const key = String(profileId || '');
+        for (let i = 0; i < key.length; i++) {
+            seed = (seed * 31 + key.charCodeAt(i)) >>> 0;
+        }
+
+        const count = Math.min(allPerks.length, 2 + (seed % 3));
+        saved = [];
+        for (let i = 0; i < count; i++) {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            const perk = allPerks[seed % allPerks.length];
+            if (!saved.some(item => item.id === perk.id)) {
+                saved.push(perk);
+            }
+        }
+    }
+
+    return saved.map(perk => {
+        const id = String(perk?.id || '').toLowerCase();
+        const known = catalog.get(id) || {};
+        return {
+            id,
+            name: known.name || perk?.name || 'Unknown perk',
+            description: known.description || perk?.description || '',
+            imageUrl: known.imageUrl || perk?.imageUrl || '',
+            type: known.type || perk?.type || '',
+            points: known.points ?? perk?.points ?? null
+        };
+    });
+}
+
 /**
  * Callback for various operation to ensure data is not in the proccess of loading
  * @param {function} callback - The function we callback to
