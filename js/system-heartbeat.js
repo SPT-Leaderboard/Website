@@ -16,7 +16,7 @@ class HeartbeatMonitor {
         this.onlineThreshold = 300;
         this.updateCallbacks = new Set();
 
-        this.fetchTime = 1000;
+        this.fetchTime = 5000;
     }
 
     /**
