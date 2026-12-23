@@ -5683,7 +5683,7 @@ input[type="checkbox"]:checked:hover {
     padding: 0;
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 12px;
 }
 
@@ -5695,6 +5695,9 @@ input[type="checkbox"]:checked:hover {
 
 .weapon-card {
     position: relative;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     border-radius: var(--border-default);
@@ -5761,73 +5764,138 @@ input[type="checkbox"]:checked:hover {
     text-transform: none;
 }
 
-.weapon-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    background: rgba(255, 255, 255, 0.02);
+.weapon-card-top {
     position: relative;
     z-index: 2;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 12px 4px;
 }
 
-.profile-weapon-name {
-    font-weight: 700;
-    font-size: 13px;
-    color: var(--text-light);
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
+.weapon-top-stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
 }
 
-.weapon-kills-badge {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    padding: 3px 10px;
-    border-radius: var(--border-default);
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--accent-teal);
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
+.weapon-top-stats-right {
+    justify-content: flex-end;
 }
 
-.weapon-kills-badge .badge-label {
-    font-size: 10px;
+.weapon-top-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.weapon-top-stats-right .weapon-top-stat {
+    align-items: flex-end;
+}
+
+.weapon-top-stat-value {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-white);
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.weapon-top-stat-label {
+    font-size: 8px;
     font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
     color: rgba(255, 255, 255, 0.45);
+    white-space: nowrap;
+}
+
+.weapon-kills-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2px 12px;
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.weapon-kills-value {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent-teal);
+    line-height: 1.05;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+}
+
+.weapon-kills-label {
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.weapon-watermark {
+    position: absolute;
+    top: 6px;
+    right: 12px;
+    width: max-content;
+    max-width: none;
+    text-align: right;
+    font-size: 78px;
+    font-weight: 900;
+    letter-spacing: -2px;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.09);
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+    -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.45) 40%, rgba(0, 0, 0, 1) 100%);
+    mask-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.45) 40%, rgba(0, 0, 0, 1) 100%);
 }
 
 .weapon-card-body {
+    position: relative;
+    z-index: 1;
     display: flex;
-    padding: 14px;
-    gap: 14px;
+    padding: 14px 12px 16px;
     align-items: center;
+    justify-content: center;
+    flex: 1;
 }
 
 .weapon-icon-container {
-    flex-shrink: 0;
-    max-height: 80px;
-    max-width: 260px;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    height: 116px;
+    padding: 8px;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--border-default);
 }
 
 .profile-weapon-icon {
+    width: 100%;
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+    transform: rotate(5deg);
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.weapon-card:hover .profile-weapon-icon {
+    transform: rotate(5deg) scale(1.05);
 }
 
 .weapon-stats-grid {
@@ -5865,51 +5933,6 @@ input[type="checkbox"]:checked:hover {
     white-space: nowrap;
 }
 
-.weapon-micro-stats {
-    margin: 0 14px 14px;
-    position: relative;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.weapon-micro-stats-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.weapon-micro-stats-label {
-    color: var(--text-light);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    font-weight: 600;
-}
-
-.weapon-micro-stats-value {
-    color: var(--text-light);
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.weapon-micro-stats-track {
-    height: 7px;
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: 999px;
-    overflow: hidden;
-}
-
-.weapon-micro-stats-track .progress-bar {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, var(--accent-teal), var(--accent-blue));
-    border: none;
-    border-radius: 999px;
-    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
 
 .weapon-infos {
     display: flex;
@@ -12017,29 +12040,30 @@ input[type="checkbox"]:checked:hover {
     flex-wrap: wrap;
     gap: 10px;
     align-items: center;
+    place-content: center;
 }
 
 .seasonal-perk-tile {
     position: relative;
-    width: 42px;
-    height: 42px;
+    width: 60px;
+    height: 60px;
     cursor: help;
     outline: none;
 }
 
 .seasonal-perk-icon {
     position: relative;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--border-small);
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--glass-border);
-    color: var(--text-muted);
-    font-size: 16px;
-    overflow: hidden;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: rgba(0, 0, 0, 0.2) 0px 4px 12px;
+        background: var(--glass-bg);
+        border-radius: var(--border-small);
+        overflow: hidden;
+        border: 1px solid var(--glass-border);
+        transition: 0.3s;
 }
 
 .seasonal-perk-tile:hover .seasonal-perk-icon,
@@ -12049,7 +12073,6 @@ input[type="checkbox"]:checked:hover {
 
 .seasonal-perk-icon img {
     position: absolute;
-    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;

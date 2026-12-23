@@ -35,11 +35,12 @@ function getPrettyMapName(entry) {
         "Woods": "Woods",
         "lighthouse": "Lighthouse",
         "TarkovStreets": "Streets of Tarkov",
-        "Sandbox": "Ground Zero - Low",
-        "Sandbox_high": "Ground Zero - High",
+        "Sandbox": "Ground Zero: Low",
+        "Sandbox_high": "Ground Zero: High",
         "labyrinth": "The Labyrinth",
         "boreas": "Icebreaker",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "Sandbox_start": "Groud Zero: Tutorial"
     };
 
     return mapAliases[entry] || entry; // returning raw if not found

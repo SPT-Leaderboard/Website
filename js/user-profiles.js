@@ -59,6 +59,7 @@ function buildSeasonalPerksHTML(perks) {
     if (!Array.isArray(perks) || perks.length === 0) return '';
     const tiles = perks.map(perk => {
         const imageUrl = String(perk.imageUrl || '');
+
         const name = String(perk.name || 'Unknown perk');
         const points = perk.points === null || perk.points === undefined
             ? ''
@@ -72,7 +73,6 @@ function buildSeasonalPerksHTML(perks) {
         return `
             <div class="seasonal-perk-tile" tabindex="0" aria-label="${escapeHtml(name)}">
                 <div class="seasonal-perk-icon">
-                    <i class="fa-solid fa-star"></i>
                     ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
                 </div>
                 <div class="seasonal-perk-tooltip">
@@ -87,9 +87,11 @@ function buildSeasonalPerksHTML(perks) {
     }).join('');
 
     return `
-        <div class="seasonal-perks-block">
-            <div class="seasonal-perks-title">Seasonal Perks</div>
+        <div class="player-overview player-showcase">
+        <div class="showcase-mini">
+            <div class="showcase-mini-header"><span class="showcase-title">Seasonal Perks</span></div>
             <div class="seasonal-perks-list">${tiles}</div>
+        </div>
         </div>`;
 }
 let allBadgesEscHandler = null;
@@ -576,7 +578,7 @@ async function showPublicProfile(container, player) {
                 </div>
 
                 <!-- Item Showcase -->
-                ${player.showcase && Object.keys(player.showcase).length > 0 ?
+                ${player.showcase && Object.keys(player.showcase).length > 0 ? 
             `<div class="player-overview player-showcase">
                             <div class="showcase-mini">
                                 <div class="showcase-mini-header">
@@ -1373,12 +1375,41 @@ async function renderWeaponList(playerId, modWeaponStats) {
         return `
             <li class="weapon-item">
                 <div class="weapon-card">
-                    <div class="weapon-card-header">
-                        <h4 class="profile-weapon-name" title="${safeWeaponName}">${safeWeaponName}</h4>
-                        <span class="weapon-kills-badge">${formatInt(kills)} <span class="badge-label">kills</span></span>
+                    <div class="weapon-card-top">
+                        <div class="weapon-top-stats">
+                            <div class="weapon-top-stat" title="Shots fired">
+                                <span class="weapon-top-stat-value">${formatSalesNum(shotsFired)}</span>
+                                <span class="weapon-top-stat-label">shots</span>
+                            </div>
+                            <div class="weapon-top-stat" title="Accuracy">
+                                <span class="weapon-top-stat-value">${accuracy}</span>
+                                <span class="weapon-top-stat-label">acc</span>
+                            </div>
+                        </div>
+
+                        <div class="weapon-kills-center">
+                            <span class="weapon-kills-value">${formatInt(kills)}</span>
+                            <span class="weapon-kills-label">kills</span>
+                        </div>
+
+                        <div class="weapon-top-stats weapon-top-stats-right">
+                            <div class="weapon-top-stat" title="Headshots">
+                                <span class="weapon-top-stat-value">${formatInt(headshots)}</span>
+                                <span class="weapon-top-stat-label">hs</span>
+                            </div>
+                            <div class="weapon-top-stat" title="Headshot rate">
+                                <span class="weapon-top-stat-value">${headshotPrc}%</span>
+                                <span class="weapon-top-stat-label">hs rate</span>
+                            </div>
+                            <div class="weapon-top-stat" title="Times lost">
+                                <span class="weapon-top-stat-value">${formatInt(timesLost)}</span>
+                                <span class="weapon-top-stat-label">lost</span>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="weapon-card-body">
+                        <div class="weapon-watermark" aria-hidden="true">${safeWeaponName}</div>
                         <div class="weapon-icon-container">
                             <img src="${iconUrl}"
                                 alt="${safeWeaponName}"
@@ -1386,34 +1417,6 @@ async function renderWeaponList(playerId, modWeaponStats) {
                                 loading="lazy"
                                 decoding="async"
                                 onerror="this.src='media/default_weapon_icon.png';" />
-                        </div>
-
-                        <div class="weapon-stats-grid">
-                            <div class="profile-wpn-stat-item" title="Shots fired">
-                                <span class="profile-wpn-stat-value">${formatSalesNum(shotsFired)}</span>
-                                <span class="profile-wpn-stat-label">shots</span>
-                            </div>
-                            <div class="profile-wpn-stat-item" title="Accuracy">
-                                <span class="profile-wpn-stat-value">${accuracy}</span>
-                                <span class="profile-wpn-stat-label">acc</span>
-                            </div>
-                            <div class="profile-wpn-stat-item" title="Headshots">
-                                <span class="profile-wpn-stat-value">${formatInt(headshots)}</span>
-                                <span class="profile-wpn-stat-label">hs</span>
-                            </div>
-                            <div class="profile-wpn-stat-item" title="Times lost">
-                                <span class="profile-wpn-stat-value">${formatInt(timesLost)}</span>
-                                <span class="profile-wpn-stat-label">lost</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="weapon-micro-stats">
-                        <div class="weapon-micro-stats-row">
-                            <span class="weapon-micro-stats-label">Headshot Rate</span>
-                            <span class="weapon-micro-stats-value">${headshotPrc}%</span>
-                        </div>
-                        <div class="weapon-micro-stats-track">
-                            <div class="progress-bar" style="width: ${headshotPrc}%"></div>
                         </div>
                     </div>
                 </div>
