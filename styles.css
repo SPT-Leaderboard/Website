@@ -9658,6 +9658,66 @@ input[type="checkbox"]:checked:hover {
     text-decoration: none;
 }
 
+.footer-credits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    font-size: 0.8rem;
+}
+
+.footer-credit {
+    position: relative;
+    color: #58a6ff;
+    cursor: help;
+    border-bottom: 1px dotted rgba(88, 166, 255, 0.55);
+    transition: color 0.2s ease, border-color 0.2s ease;
+    outline: none;
+}
+
+.footer-credit:hover,
+.footer-credit:focus-visible {
+    color: #9bd1ff;
+    border-bottom-color: #9bd1ff;
+}
+
+.footer-credit::after {
+    content: attr(data-footer-tip);
+    display: block;
+    height: auto;
+    margin: 0;
+    font-weight: 400;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    box-sizing: border-box;
+    width: 280px;
+    max-width: calc(100vw - 3rem);
+    padding: 0.5rem 0.65rem;
+    background: #0f1b2b;
+    color: #f0f0f0;
+    border: 1px solid #6db6ff;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    text-align: left;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.footer-credit:hover::after,
+.footer-credit:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
 .footer-links ul {
     list-style: none;
     padding: 0;
