@@ -130,6 +130,9 @@ function updateAuthStatus(status, message, profilePicture, notifications = 0) {
             loginButton.href = '/api/network/login/index.php';
             loginButton.title = 'Login to your account';
         }
+
+        loginButton.classList.toggle('checking', status === 'checking');
+        loginButton.setAttribute('aria-busy', status === 'checking');
     }
 }
 

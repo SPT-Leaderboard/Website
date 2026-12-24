@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+
+    <head>
+        <meta charset="UTF-8">
+        <!-- The shared scripts use paths relative to the site root -->
+        <base href="../">
+        <link rel="stylesheet" type="text/css" href="styles.css">
+        <link rel="stylesheet" type="text/css" href="rewards.css">
+        <link rel="icon" href="media/icon_transparent.png">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" crossorigin="anonymous">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+        <link rel="stylesheet" href="media/utility/odometer-theme-default.css">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Josefin+Sans:ital,wght@0,100..700;1,100..700&family=Noto+Sans:ital,wght@0,100..900;1,100..900&family=Nunito:ital,wght@0,200..1000;1,200..1000&family=Orbitron:wght@400..900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="archive/archive.css">
+        <meta property="og:title" content="SPT Leaderboard - Season Archive" />
+        <meta property="og:description" content="Browse every past and current season of the SPT Leaderboard" />
+        <meta property="og:image" content="https://sptlb.katrinfoxvr.com/media/icon_text.png" />
+        <meta property="og:url" content="https://sptlb.katrinfoxvr.com/archive/" />
+        <meta property="og:type" content="website" />
+        <script src="js/api-fetch.js"></script>
+        <script src="js/app-core.js"></script>
+        <script src="js/api-auth.js"></script>
+        <script src="js/user-achievements.js"></script>
+        <script src="js/user-raid-history.js"></script>
+        <script src="js/user-search.js"></script>
+        <script src="js/user-quests.js"></script>
+        <script src="js/user-hideout.js"></script>
+        <script src="js/app-utils.js"></script>
+        <script src="js/system-image-cropper.js"></script>
+        <script src="js/ui-navbar.js"></script>
+        <script src="js/user-community.js"></script>
+        <script src="js/user-profiles.js"></script>
+        <script src="js/battlepass-calculator.js"></script>
+        <script src="js/battlepass-rewards.js"></script>
+        <script src="js/universal-modal.js"></script>
+        <script src="js/ui-toasts.js"></script>
+        <script data-cfasync="false" src="js/app-seasons.js"></script>
+        <script src="archive/archive.js"></script>
+        <title>Season Archive - SPT Leaderboard</title>
+    <link rel="stylesheet" href="media/font/boxicons/boxicons.min.css">
+        <link rel="stylesheet" href="media/font/boxicons/boxicons-filled.min.css">
+        <link rel="stylesheet" href="navbar.css">
+    </head>
+
+    <body>
+        <script src="js/ui-header.js"></script>
+        <h1 style="margin-top: 180px;" class="animate__animated animate__fadeInDown">Season Archive</h1>
+        <div class="top-stats-bar">
+            <div class="live-data-label" id="seasonLabel">Season archive</div>
+            <div class="stats-line">
+                <div class="stats-item"><strong>Kills:</strong> <span id="totalKills">—</span></div>
+                <div class="stats-item"><strong>Deaths:</strong> <span id="totalDeaths">—</span></div>
+                <div class="stats-item"><strong>Raids:</strong> <span id="totalRaids">—</span></div>
+                <div class="stats-item"><strong>Damage:</strong> <span id="totalDamage">—</span></div>
+            </div>
+        </div>
+        <div class="leaderboard-controls">
+            <div class="search-container" id="playerSearchContainer">
+                <div class="player-search-box">
+                    <span class="player-search-icon" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+                    <input type="text" id="playerSearch" placeholder="Search by name, team, profile ID, or paste a profile link..." autocomplete="off" spellcheck="false" aria-label="Search players by name, team, profile ID, or profile link" />
+                    <span class="player-search-detect" id="searchDetectPill" hidden>
+                        <span id="searchDetectText">Profile ID</span>
+                    </span>
+                    <button id="clearSearch" type="button" aria-label="Clear search" title="Clear search (Esc)" hidden>
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="player-search-status" id="searchStatus" aria-live="polite">
+                    <span class="player-search-hint" id="searchStatusHint"><kbd>Ctrl</kbd><kbd>K</kbd> to search · name, team, profile ID, or profile link</span>
+                    <span class="player-search-count" id="searchStatusCount" hidden></span>
+                </div>
+            </div>
+            <div class="controls-toolset">
+                <label class="archive-season">Season
+                    <select id="seasonSelect" disabled>
+                        <option>Looking for seasons...</option>
+                    </select>
+                </label>
+            </div>
+        </div>
+        <p id="archiveStatus" class="archive-status" role="status" aria-live="polite">Loading...</p>
+        <p class="leaderboard-scroll-hint" aria-hidden="true">Swipe sideways to see all columns</p>
+        <div class="leaderboard-table-wrap" id="leaderboardTableWrap" hidden>
+            <table id="leaderboardTable" aria-label="Season leaderboard">
+                <thead>
+                    <tr>
+                        <th scope="col" data-sort="rank" aria-sort="none"><button class="sort-button" type="button">Rank<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="team" aria-sort="none"><button class="sort-button" type="button">Team<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="name" aria-sort="none"><button class="sort-button" type="button">Name<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="lastPlayed" aria-sort="none"><button class="sort-button" type="button">Last Seen<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col">Profile</th>
+                        <th scope="col">Standing</th>
+                        <th scope="col" data-sort="totalRaids" aria-sort="none"><button class="sort-button" type="button">PMC/SCAV Raids<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="survivedToDiedRatio" aria-sort="none"><button class="sort-button" type="button">SR<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="killToDeathRatio" aria-sort="none"><button class="sort-button" type="button">KDR<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="averageLifeTime" aria-sort="none"><button class="sort-button" type="button">Life Time<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col" data-sort="totalScore" aria-sort="descending"><button class="sort-button" type="button">Skill<span class="sort-indicator" aria-hidden="true"></span></button></th>
+                        <th scope="col">SPT</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+        <div id="playerProfileModal" class="profile-modal">
+            <div class="loading-overlay-other active" id="loading-model">
+                <p id="loading-text"></p>
+                <div class="loading-spinner"></div>
+            </div>
+            <div id="modalPlayerInfo" class="profile-modal-content">
+                <!-- JS Profile -->
+            </div>
+        </div>
+        <footer class="modern-footer">
+            <div class="footer-content">
+                <div class="footer-brand">
+                    <div class="logo-slogan">
+                        <img src="media/icon_transparent.png" class="footer-logo">
+                        <p class="slogan">Built with passion. <span class="curve_underline">Powered by community.</span></p>
+                    </div>
+                    <div class="license-info">
+                        <p>© 2026 SPT Leaderboard. All rights reserved.</p>
+                        <p>This project is not affiliated with Battlestate Games or SPTushonka Project. Escape From Tarkov is a registered trademark of Battlestate Games.</p>
+                        <p>Released under <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener">MIT License</a></p>
+                    </div>
+                    <div class="footer-credits">
+                        <span class="footer-credit" tabindex="0" data-footer-tip="SPTLB's automated system that checks profiles for suspicious activity and abnormal statistics, and flags or bans them.">Powered by Skill Issue Detector&trade;</span>
+                        <span class="footer-credit" tabindex="0" data-footer-tip="SPTLB's moderation system that keeps the leaderboard fair, including checks for cheating, exploits, disallowed mods, and edited data.">Powered by Fair Play system</span>
+                    </div>
+                </div>
+                <div class="footer-links">
+                    <ul>
+                        <li><a href="https://github.com/SPT-Leaderboard/Website/issues" target="_blank" rel="noopener">Contribute</a></li>
+                        <li><a href="https://github.com/SPT-Leaderboard/Website" target="_blank" rel="noopener">GitHub Page</a></li>
+                        <li><a href="https://forge.sp-tarkov.com/mod/2101/spt-leaderboard" target="_blank" rel="noopener">SPTushonka Mod</a></li>
+                    </ul>
+                </div>
+            </div>
+        </footer>
+        <div class="snowflake"></div>
+    </body>
+
+</html>

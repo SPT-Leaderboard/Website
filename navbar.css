@@ -1,0 +1,304 @@
+/* Shared site navbar (js/ui-header.js), in the colours of the SPTLB Network header */
+.sh-header {
+    position: fixed;
+    top: var(--top-stats-height, 70px);
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    margin-inline: auto;
+    padding: 6px 8px 6px 12px;
+    box-sizing: border-box;
+    color: #e2e8f0;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(20, 31, 49, 0.94));
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 14px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(165, 180, 252, 0.14);
+}
+
+.sh-header::before,
+.sh-header .nav-menu {
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.sh-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+}
+
+.sh-header *,
+.sh-header *::before,
+.sh-header *::after { box-sizing: border-box; }
+
+.sh-header a { text-decoration: none; }
+
+.sh-header a:focus-visible,
+.sh-header button:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+
+.sh-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #f8fafc;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.sh-brand img { width: 34px; height: 34px; object-fit: contain; }
+
+.sh-chip {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.sh-chip:hover,
+.sh-online.open .sh-chip { background: rgba(148, 163, 184, 0.08); color: #e2e8f0; }
+
+.sh-header .sh-chip .sh-stat-value { color: inherit; font-size: inherit; font-weight: inherit; }
+
+.sh-dot {
+    width: 7px;
+    height: 7px;
+    margin-inline: 2px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+}
+
+.sh-stat { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; padding: 8px 10px; white-space: nowrap; }
+
+.sh-stat-label {
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.sh-stat-value { color: #f8fafc; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.sh-nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-inline: 10px;
+    border-inline: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.sh-header .nav-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.sh-header .nav-btn i { font-size: 15px; }
+.sh-header .nav-btn:hover { background: rgba(148, 163, 184, 0.08); color: #e2e8f0; }
+
+.sh-header .nav-btn.active {
+    background: rgba(99, 102, 241, 0.16);
+    color: #c7d2fe;
+    box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.32);
+}
+
+.sh-header .nav-group { position: relative; display: flex; }
+.sh-header .nav-group .caret { font-size: 13px; opacity: 0.7; transition: transform 0.18s ease; }
+.sh-header .nav-group.open .caret { transform: rotate(180deg); }
+
+.sh-header .nav-menu {
+    position: absolute;
+    top: calc(100% + 14px);
+    left: 0;
+    display: grid;
+    gap: 2px;
+    min-width: 230px;
+    padding: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: var(--border-default, 8px);
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(20, 31, 49, 0.94));
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(165, 180, 252, 0.14);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+    transform-origin: top left;
+    transition: opacity 0.16s ease, transform 0.2s ease, visibility 0s 0.2s;
+}
+
+.sh-header .nav-menu > * {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.sh-header .nav-group.open .nav-menu {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.4, 0.64, 1), visibility 0s;
+}
+
+.sh-header .nav-group.open .nav-menu > * { opacity: 1; transform: none; }
+.sh-header .nav-group.open .nav-menu > :nth-child(2) { transition-delay: 0.03s; }
+.sh-header .nav-group.open .nav-menu > :nth-child(3) { transition-delay: 0.06s; }
+.sh-header .nav-group.open .nav-menu > :nth-child(4) { transition-delay: 0.09s; }
+.sh-header .nav-group.open .nav-menu > :nth-child(5) { transition-delay: 0.12s; }
+.sh-header .nav-menu .nav-btn { justify-content: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--border-small, 4px); }
+
+/* Login button, and the account chip it turns into once logged in */
+.sh-login {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 9px;
+    background: rgba(2, 6, 23, 0.42);
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.sh-login:hover {
+    background: rgba(99, 102, 241, 0.14);
+    border-color: rgba(129, 140, 248, 0.4);
+    color: #e0e7ff;
+}
+
+.sh-login.checking {
+    width: var(--sh-login-width, 88px);
+    overflow: hidden;
+    border-color: transparent;
+    background: rgba(148, 163, 184, 0.1);
+    pointer-events: none;
+}
+
+.sh-header .sh-login.checking > * { visibility: hidden; transition: none; }
+
+.sh-login.checking::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(199, 210, 254, 0.16) 50%, transparent 70%);
+    animation: sh-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes sh-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+}
+
+.sh-login-icon { font-size: 17px; }
+.sh-header #loginButtonText { max-width: 140px; transition: none; }
+
+.sh-login.authenticated {
+    padding-left: 4px;
+    background: rgba(99, 102, 241, 0.16);
+    border-color: rgba(129, 140, 248, 0.45);
+    color: #e0e7ff;
+}
+
+.sh-login.authenticated:hover { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18); }
+.sh-login.authenticated .sh-login-icon { display: none; }
+
+.sh-header .user-profile-pfp {
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    border: 0;
+    border-radius: 3px;
+    box-shadow: none;
+}
+
+.sh-header #networkNotifies {
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: 2px solid #0a1120;
+    border-radius: 9px;
+    background: #ef4444;
+    font-size: 10px;
+}
+
+.sh-online .sh-pop { min-width: 210px; }
+
+@media (hover: hover) {
+    .sh-header .sh-online:hover .sh-pop {
+        visibility: visible;
+        opacity: 1;
+        transform: none;
+        transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.4, 0.64, 1), visibility 0s;
+    }
+    .sh-header .sh-online:hover .sh-pop > * { opacity: 1; transform: none; }
+    .sh-online:hover .sh-pop::before { content: ''; position: absolute; inset: -16px 0 100%; }
+}
+
+/* Narrower screens: icons only, still a single row */
+@media (max-width: 720px) {
+    .sh-nav > .nav-btn > span,
+    .sh-nav > .nav-group > .nav-btn > span { display: none; }
+}
+
+@media (max-width: 640px) {
+    .sh-header { max-width: calc(100% - 12px); gap: 6px; padding: 5px 6px; }
+    .sh-brand > span,
+    .sh-chip-label,
+    .sh-header #loginButtonText { display: none; }
+    .sh-brand img { width: 30px; height: 30px; }
+    .sh-chip { padding: 8px 6px; }
+    .sh-nav { padding-inline: 4px; }
+    .sh-header .nav-btn { padding: 8px; }
+    .sh-header .nav-group { position: static; }
+    .sh-header .nav-menu { top: calc(100% + 8px); left: 0; right: 0; }
+    .sh-login { padding: 0 9px; }
+    .sh-login.checking { width: 36px; }
+    .sh-login.authenticated { padding: 0 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sh-header *,
+    .sh-header *::before { transition: none !important; }
+    .sh-login.checking::after { animation: none; }
+}

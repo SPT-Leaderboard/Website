@@ -1,0 +1,27 @@
+#leaderboardTableWrap[hidden],
+#archiveStatus[hidden] {
+    display: none;
+}
+
+.archive-season {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+}
+
+.archive-season select {
+    min-height: 40px;
+    padding: 8px 12px;
+    font: inherit;
+    color: var(--text-white);
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: var(--border-default);
+}
+
+.archive-status,
+.archive-note {
+    text-align: center;
+    color: var(--text-muted);
+}
