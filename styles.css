@@ -3346,144 +3346,6 @@ input[type="checkbox"]:checked:hover {
     }
 }
 
-/* Previous winners */
-.winners-wrapper-center {
-    margin: 10px 0 22px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-}
-
-.winners-horizontal-container {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    gap: 14px;
-    flex-wrap: wrap;
-    padding: 4px;
-}
-
-.winner-horizontal-card {
-    flex: 0 0 auto;
-    text-align: center;
-    padding: 18px 20px 16px;
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--border-default);
-    min-width: 130px;
-    transition: border-color 0.25s ease, background 0.25s ease;
-}
-
-.winner-horizontal-card:hover {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.15);
-}
-
-/* Place accents */
-.winner-avatar-container {
-    position: relative;
-    display: inline-block;
-    margin-bottom: 12px;
-}
-
-.winner-avatar {
-    width: 60px;
-    height: 60px;
-    border-radius: var(--border-50);
-    object-fit: cover;
-    border: 2px solid var(--glass-border);
-    background: rgba(0, 0, 0, 0.3);
-}
-
-.winner-horizontal-card.medal-gold .winner-avatar {
-    width: 68px;
-    height: 68px;
-    border: 3px solid #ffd700;
-}
-
-.winner-horizontal-card.medal-silver .winner-avatar {
-    border-color: #c0c8d8;
-}
-
-.winner-horizontal-card.medal-bronze .winner-avatar {
-    border-color: #cd7f32;
-}
-
-.winner-medal-icon {
-    position: absolute;
-    top: -8px;
-    right: -8px;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--border-50);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    color: #0f172a;
-    border: 2px solid var(--glass-border);
-    z-index: 1;
-}
-
-.winner-horizontal-card.medal-gold .winner-medal-icon {
-    background: #ffd700;
-}
-
-.winner-horizontal-card.medal-silver .winner-medal-icon {
-    background: #c0c8d8;
-}
-
-.winner-horizontal-card.medal-bronze .winner-medal-icon {
-    background: #cd7f32;
-}
-
-.winner-info {
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-}
-
-.winner-name {
-    font-weight: 700;
-    font-size: 0.95rem;
-    color: var(--text-white);
-    max-width: 140px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.winner-rank-badge {
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 3px 10px;
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--border-default);
-    display: inline-block;
-    white-space: nowrap;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: var(--text-light);
-}
-
-.winner-score {
-    font-size: 0.95rem;
-    font-weight: 800;
-    color: var(--text-white);
-}
-
-.winner-score-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: var(--accent-teal);
-    margin-left: 4px;
-    letter-spacing: 1px;
-}
-
 /* Welcome screen styles */
 #welcomePopup {
     position: fixed;
@@ -9951,11 +9813,6 @@ input[type="checkbox"]:checked:hover {
         width: 95%;
     }
 
-    .winner-card {
-        width: 100%;
-        max-width: 320px;
-    }
-
     .season-stats-grid {
         grid-template-columns: 1fr;
     }
@@ -9979,10 +9836,6 @@ input[type="checkbox"]:checked:hover {
     }
 
     .leaderboard-notification {
-        display: none;
-    }
-
-    .winner-card {
         display: none;
     }
 
@@ -12008,7 +11861,7 @@ input[type="checkbox"]:checked:hover {
     flex-wrap: wrap;
 }
 
-.seasonal-perks-block + .badges {
+.seasonal-perks-block+.badges {
     margin-top: 0;
 }
 
@@ -12039,17 +11892,17 @@ input[type="checkbox"]:checked:hover {
 
 .seasonal-perk-icon {
     position: relative;
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: rgba(0, 0, 0, 0.2) 0px 4px 12px;
-        background: var(--glass-bg);
-        border-radius: var(--border-small);
-        overflow: hidden;
-        border: 1px solid var(--glass-border);
-        transition: 0.3s;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: rgba(0, 0, 0, 0.2) 0px 4px 12px;
+    background: var(--glass-bg);
+    border-radius: var(--border-small);
+    overflow: hidden;
+    border: 1px solid var(--glass-border);
+    transition: 0.3s;
 }
 
 .seasonal-perk-tile:hover .seasonal-perk-icon,

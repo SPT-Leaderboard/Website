@@ -277,35 +277,13 @@ async function prepareSeasonData() {
     // Load data if we found any seasons
     await loadSeasonData(CURRENT_SEASON);
 
-    // Load previous winners and run it only once
+    // The first load on the main page has no earlier stats to compare against
+    // SWARM IT
     if (!EngineState.onDOMRanOnce && EngineState.isOnMainPage) {
         EngineState.onDOMRanOnce = true;
-        await loadPreviousSeasonWinners();
     } else {
         saveCurrentStats();
     }
-}
-
-/**
- * Loads and displays winners from the previous season (if available)
- * @description
- * Fetches data for the previous season if there are more than 2 available seasons
- * @returns {Promise<void>} Doesn't return any value
- */
-async function loadPreviousSeasonWinners() {
-
-    const previousSeason = CURRENT_SEASON - 1;
-
-    // Try server first, fall back to local
-    let data = await apiFetch(`${ApiPaths.seasonPath}${previousSeason}${ApiPaths.seasonPathEnd}`, { showErrorToast: false });
-    if (!data) {
-        data = await apiFetch(`${ApiPaths.seasonLocalPath}${previousSeason}.json`, { showErrorToast: false });
-    }
-    if (!data) return;
-
-    const previousSeasonData = data.leaderboard || [];
-    calculatePlaces(previousSeasonData);
-    displayWinners(previousSeasonData);
 }
 
 let leaderboardRetryTimer = null;

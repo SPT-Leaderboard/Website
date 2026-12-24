@@ -287,20 +287,6 @@ function getRank(rating, maxRating = 2000, res = 32) {
     };
 }
 
-/**
- * Returns a placement label for the top 3 leaderboard winners.
- * @param {number} rank - The player's placement (1, 2, or 3)
- * @returns {string} A display string (e.g. "First place"), or empty string for ranks outside top 3
- */
-function getRankText(rank) {
-    switch (rank) {
-        case 1: return 'First place';
-        case 2: return 'Second place';
-        case 3: return 'Third place';
-        default: return '';
-    }
-}
-
 // Saver functions
 function setCookie(name, value) {
     localStorage.setItem(name, value);

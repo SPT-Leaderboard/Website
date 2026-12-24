@@ -13,7 +13,6 @@ class SettingsManager {
     constructor() {
         this.settings = {
             showTimer: true,
-            showWinners: true,
             lbToggle: false,
             casualToggle: false,
             cacheBypassToggle: false
@@ -59,7 +58,6 @@ class SettingsManager {
     getToggleId(settingKey) {
         const map = {
             showTimer: 'timerToggle',
-            showWinners: 'winnersToggle',
             lbToggle: 'lbToggle',
             casualToggle: 'casualToggle',
             cacheBypassToggle: 'cacheBypassToggle'
@@ -69,8 +67,7 @@ class SettingsManager {
 
     getTargetElement(settingKey) {
         const map = {
-            showTimer: document.getElementById('seasonTimer'),
-            showWinners: document.getElementById('winners')
+            showTimer: document.getElementById('seasonTimer')
         };
         return map[settingKey] || null;
     }
@@ -120,7 +117,6 @@ class SettingsManager {
     getSettingKey(toggleId) {
         const map = {
             timerToggle: 'showTimer',
-            winnersToggle: 'showWinners',
             lbToggle: 'lbToggle',
             casualToggle: 'casualToggle',
             cacheBypassToggle: 'cacheBypassToggle'

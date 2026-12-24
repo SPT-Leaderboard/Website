@@ -32,7 +32,7 @@ async function updateServerStatus() {
     if (status?.outage) {
         statusElement.textContent = 'API Degradation';
         statusElement.classList.add('server-maintenance');
-        if (status.workText) {
+        if (status?.workText) {
             statusElement.setAttribute('data-tooltip', status.workText);
         }
     } else if (status?.underWork) {
@@ -47,7 +47,7 @@ async function updateServerStatus() {
     } else {
         statusElement.textContent = 'API is Unreachable';
         statusElement.classList.add('server-offline');
-        if (status.workText) {
+        if (status?.workText) {
             statusElement.setAttribute('data-tooltip', status.workText);
         }
     }

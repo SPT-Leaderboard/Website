@@ -20,9 +20,7 @@ async function initWelcomeScreen() {
         if (localStorage.getItem('SPTLBWelcome') !== 'true') {
             const players = leaderboardData;
             const showcasePlayers = await getPlayersWithImages(players, 3);
-            const stats = calculateSeasonStats(players);
-
-            const overlay = createWelcomeOverlay(showcasePlayers, stats);
+            const overlay = createWelcomeOverlay(showcasePlayers);
             document.body.appendChild(overlay);
 
             const continueBtn = document.getElementById('continueBtn');
@@ -44,7 +42,8 @@ async function initWelcomeScreen() {
             }
 
 
-            continueBtn.addEventListener('click', function () {
+            const close = () => {
+                document.removeEventListener('keydown', onKey);
                 welcomePopup.style.opacity = '0';
                 welcomePopup.style.transform = 'translateY(-20px)';
                 welcomePopup.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
@@ -52,63 +51,69 @@ async function initWelcomeScreen() {
                 setTimeout(() => {
                     welcomePopup.remove();
                 }, 400);
-            });
+            };
+            const onKey = (event) => {
+                if (event.key === 'Escape') close();
+            };
+
+            continueBtn.addEventListener('click', close);
+            document.addEventListener('keydown', onKey);
+            continueBtn.focus({ preventScroll: true });
         }
     } catch (error) {
         console.error('Welcome screen error:', error);
     }
 }
 
-function createWelcomeOverlay(showcasePlayers, stats) {
+function createWelcomeOverlay(showcasePlayers) {
     const overlay = document.createElement('div');
     overlay.id = 'welcomePopup';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'welcomeTitle');
 
     overlay.innerHTML = `
-        <div class="season-end-container">
-            <div class="video-background">
-                <video autoplay muted loop playsinline>
-                    <source src="media/season_end/test.mp4" type="video/mp4">
-                </video>
-                <div class="video-overlay-gradient"></div>
+        <div class="video-background">
+            <video autoplay muted loop playsinline>
+                <source src="media/season_end/test.mp4" type="video/mp4">
+            </video>
+            <div class="video-overlay-gradient"></div>
+        </div>
+
+        <div class="wl">
+            <div class="wl-intro">
+                <img class="wl-logo" src="media/icon_transparent.png" alt="">
+                <h1 id="welcomeTitle">Welcome to SPTLB</h1>
+                <p class="wl-tagline">With everlasting <span class="animated-text" id="journey-text">${phrases[0]}</span></p>
+                <p class="wl-description">Join, Explore, Trade, Team Up, Engage and Compete. For you. For free.</p>
+
+                <div class="wl-actions">
+                    <button type="button" class="wl-btn wl-btn--primary" id="continueBtn">
+                        Enter Leaderboard <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                    </button>
+                    <a class="wl-btn" href="https://forge.sp-tarkov.com/mod/2101/spt-leaderboard" target="_blank" rel="noopener">
+                        <i class="fa-solid fa-download" aria-hidden="true"></i> Latest Release
+                    </a>
+                    <a class="wl-btn" href="https://discord.gg/UrRkqwdgnd" target="_blank" rel="noopener">
+                        <i class="fab fa-discord" aria-hidden="true"></i> Join Discord
+                    </a>
+                    <a class="wl-btn" href="insights/">
+                        <i class="fas fa-chart-bar" aria-hidden="true"></i> Global Stats
+                    </a>
+                </div>
             </div>
 
-            <div class="season-end-layout">
-                <div class="season-stats-column">
-                    <div class="season-header">
-                        <h1>Welcome to SPTLB</h1>
-                        <p class="season-end-subtitle">With everlasting <span class="animated-text-glitch" id="journey-text"> </span></p>
-                        <div class="welcome-description">
-                            <p>Join, Explore, Trade, Team Up, Engage and Compete. For you. For free.</p>
-                        </div>
-                    </div>
-
-                    <div class="action-section">
-                        <button class="action-btn primary animate__animated animate__fadeIn" id="continueBtn">
-                            <i class="fas fa-arrow-right"></i> Enter Leaderboard 
-                            <span class="btn-glow"></span>
-                        </button>
-                        <div class="secondary-actions">
-                            <button class="action-btn secondary" onclick="window.open('https://forge.sp-tarkov.com/mod/2101/spt-leaderboard', '_blank')">
-                                <i class="fa-solid fa-download"></i> Get Latest Release 
-                            </button>
-                            <button class="action-btn secondary" onclick="window.open('https://discord.gg/UrRkqwdgnd', '_blank')">
-                                <i class="fab fa-discord"></i> Join Discord 
-                            </button>
-                            <button class="action-btn secondary" onclick="window.location.href = '../insights/';">
-                                <i class="fas fa-chart-bar"></i> Global Statistics 
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="season-pmc-column">
-                    <div class="pmc-heroes-container">
-                        ${showcasePlayers.map((player, index) => renderHeroElement(player, index)).join('')}
-                    </div>
-                </div>
+            <div class="wl-heroes">
+                ${showcasePlayers.map((player, index) => renderHeroElement(player, index)).join('')}
             </div>
         </div>
     `;
+
+    // The three are picked for who they are, not ranked, so say that instead of #1 to #3
+    const roles = ['Newcomer', 'Veteran', 'Top skill'];
+    overlay.querySelectorAll('.rank-number').forEach((label, index) => {
+        label.textContent = roles[index];
+    });
 
 
     setTimeout(() => {
