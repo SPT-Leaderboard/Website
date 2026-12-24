@@ -35,15 +35,28 @@ function getPrettyMapName(entry) {
         "Woods": "Woods",
         "lighthouse": "Lighthouse",
         "TarkovStreets": "Streets of Tarkov",
-        "Sandbox": "Ground Zero: Low",
-        "Sandbox_high": "Ground Zero: High",
+        "Sandbox": "Ground Zero - Low",
+        "Sandbox_high": "Ground Zero - High",
         "labyrinth": "The Labyrinth",
         "boreas": "Icebreaker",
         "terminal": "Terminal",
-        "Sandbox_start": "Groud Zero: Tutorial"
+        "Sandbox_start": "Ground Zero - Tutorial"
     };
 
-    return mapAliases[entry] || entry; // returning raw if not found
+    if (mapAliases[entry]) return mapAliases[entry];
+
+    // Raw names come in different casing
+    const key = Object.keys(mapAliases).find(name => name.toLowerCase() === String(entry ?? '').toLowerCase());
+
+    return key ? mapAliases[key] : entry; // returning raw if not found
+}
+
+// Display name of a recorded raid's map
+function getRaidMapName(raid) {
+    const name = raid?.lastRaidMap;
+    if (name && name !== 'UNKNOWN') return name;
+
+    return getPrettyMapName(raid?.lastRaidMapRaw) || name || 'Unknown Map';
 }
 
 // Get boost descriptions and details for tooltips

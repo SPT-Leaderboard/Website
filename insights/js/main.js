@@ -595,6 +595,7 @@ function processMapsData() {
         'laboratory',
         'Sandbox',
         'Sandbox_high',
+        'Sandbox_start',
         'Labyrinth',
         'labyrinth',
         'boreas',

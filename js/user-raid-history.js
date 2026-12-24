@@ -49,6 +49,7 @@ let isLoadingMore = false;
 let hasMoreToDisplay = true;
 let currentPlayerIdGlobal = null;
 let isFullyLoaded = false;
+let raidLoadToken = 0;
 
 // #region Init
 async function initLastRaids(playerId, permaLink) {
@@ -60,6 +61,7 @@ async function initLastRaids(playerId, permaLink) {
         return;
     }
 
+    const loadToken = ++raidLoadToken;
     currentPlayerIdGlobal = playerId;
 
     // Reset state
@@ -111,7 +113,11 @@ async function initLastRaids(playerId, permaLink) {
 
     try {
         // Load ALL raids first (but in background, without blocking UI)
-        await loadAllRaids(permaLink);
+        const loadedRaids = await loadAllRaids(permaLink, loadToken);
+        if (loadToken !== raidLoadToken) return;
+
+        allRaids = loadedRaids;
+        isFullyLoaded = true;
 
         if (!allRaids.length) {
             statsContainer.innerHTML = `
@@ -140,85 +146,81 @@ async function initLastRaids(playerId, permaLink) {
 
         // Render player hits
         initBodyHitsSelector();
-        updateBodyHitsFromRaidHistory(allRaids, 10);
+        updateBodyHitsFromRaidHistory([...allRaids].reverse(), 10); // expects oldest first
     } catch (error) {
+        if (loadToken !== raidLoadToken) return;
+
         statsContainer.innerHTML = `
             <div class="no-stats-message">
                 <h3>Failed to load raid data</h3>
                 <p>Error: ${error.message}</p>
             </div>`;
+        recentStatsContainer.innerHTML = `
+            <div class="no-stats-message compact-empty-state">
+                <p>No raid summary available.</p>
+            </div>`;
+        mapStatsContainer.innerHTML = `
+            <div class="no-stats-message compact-empty-state">
+                <p>No map statistics available.</p>
+            </div>`;
     }
 }
 
 // #region Load all raids
-async function loadAllRaids(permaLink) {
-    try {
-        // load index first
-        const indexUrl = `${ApiPaths.lastRaidsPath}${permaLink}_index.json`;
-        let indexData = null;
+// Returns the parsed file, or null
+async function fetchRaidFile(url) {
+    let lastError;
 
+    for (let attempt = 0; attempt < 2; attempt++) {
         try {
-            indexData = await apiFetch(indexUrl);
-        } catch (e) {
-            // Fallback
+            const response = await fetch(`${url}?t=${Date.now()}`, { signal: AbortSignal.timeout(30000) });
+
+            if (response.status === 404) return null;
+            if (!response.ok) throw new Error(`Request failed (${response.status})`);
+
+            return await response.json();
+        } catch (error) {
+            lastError = error;
         }
-
-        if (indexData && indexData.total_raids > 0) {
-            const allBlobs = [...(indexData.blobs || [])];
-
-            // Add current blob if not already in blobs array
-            if (indexData.current_blob !== undefined && !allBlobs.some(b => b.blob_index === indexData.current_blob)) {
-                allBlobs.push({
-                    blob_index: indexData.current_blob,
-                    raid_count: 1000
-                });
-            }
-
-            allBlobs.sort((a, b) => a.blob_index - b.blob_index);
-
-            const statsContainer = document.getElementById('raids-stats-container');
-            let loadedBlobs = 0;
-
-            // Load each blob file
-            for (const blobInfo of allBlobs) {
-                const blobUrl = `${ApiPaths.lastRaidsPath}${permaLink}_blob_${blobInfo.blob_index}.json`;
-                try {
-                    const blobData = await apiFetch(blobUrl);
-                    if (blobData?.raids) {
-                        allRaids = [...allRaids, ...blobData.raids];
-                    }
-
-                    loadedBlobs++;
-
-                    if (statsContainer.querySelector('#main-profile-loader')) {
-                        const progressPercent = Math.round((loadedBlobs / allBlobs.length) * 100);
-                        statsContainer.querySelector('#main-profile-loader .dots-text').textContent =
-                            `Loading raids... ${progressPercent}%`;
-                    }
-                } catch (e) {
-                    console.error(`Failed to load blob ${blobInfo.blob_index}:`, e);
-                }
-            }
-
-            // Sort all raids by date (newest first)
-            allRaids = sortRaidsByDate(allRaids);
-            isFullyLoaded = true;
-
-        } else {
-            // Fallback to old file
-            const playerRaidsUrl = `${ApiPaths.lastRaidsPath}${permaLink}.json`;
-            const data = await apiFetch(playerRaidsUrl);
-
-            if (data?.raids?.length) {
-                allRaids = sortRaidsByDate(data.raids);
-                isFullyLoaded = true;
-            }
-        }
-
-    } catch (error) {
-        console.error('Error loading all raids:', error);
-        throw error;
     }
+
+    throw lastError;
+}
+
+// Loads every raid of a player, newest first
+async function loadAllRaids(permaLink, loadToken) {
+    const baseUrl = `${ApiPaths.lastRaidsPath}${permaLink}`;
+    const indexData = await fetchRaidFile(`${baseUrl}_index.json`);
+
+    if (!(indexData?.total_raids > 0)) {
+        // Fallback to old file
+        const oldData = await fetchRaidFile(`${baseUrl}.json`);
+
+        return sortRaidsByDate(oldData?.raids || []);
+    }
+
+    // Some migrated indexes list the same blob twice, so every blob is loaded only once
+    const blobIndexes = new Set((indexData.blobs || []).map(blob => blob.blob_index));
+    if (indexData.current_blob !== undefined) blobIndexes.add(indexData.current_blob);
+
+    const raids = [];
+    let loadedBlobs = 0;
+
+    for (const blobIndex of [...blobIndexes].sort((a, b) => a - b)) {
+        const blobData = await fetchRaidFile(`${baseUrl}_blob_${blobIndex}.json`);
+        if (loadToken !== raidLoadToken) return [];
+
+        if (Array.isArray(blobData?.raids)) raids.push(...blobData.raids);
+
+        loadedBlobs++;
+
+        const loaderText = document.querySelector('#raids-stats-container #main-profile-loader .dots-text');
+        if (loaderText) {
+            loaderText.textContent = `Loading raids... ${Math.round((loadedBlobs / blobIndexes.size) * 100)}%`;
+        }
+    }
+
+    return sortRaidsByDate(raids);
 }
 
 // Display current batch of raids
@@ -509,7 +511,7 @@ function createVisualSection(raid, raidStatus) {
         <div class="raid-visual-section">
             ${createMapSection(raid, raidStatus)}
             <div class="map-info">
-                <h4 class="map-name">${raid.lastRaidMap || 'Unknown Map'}</h4>
+                <h4 class="map-name">${getRaidMapName(raid)}</h4>
                 <div class="map-details">
                     <span class="map-faction ${raid.lastRaidAs === 'PMC' ? 'pmc-faction' : 'scav-faction'}">
                         <i class='fa-solid ${raid.lastRaidAs === 'PMC' ? 'fa-shield-halved' : 'fa-person-rifle'}'></i>
@@ -664,9 +666,9 @@ function createCrossProfileIndicator(raid, currentPlayerId, leaderboardData) {
 function createBackgroundImage(raid) {
     return `
         <div class="last-raid-full-background">
-            <img src="media/leaderboard_icons/maps/${raid.lastRaidMap}.png" 
+            <img src="media/leaderboard_icons/maps/${getRaidMapName(raid)}.png" 
                 loading="lazy"
-                alt="${raid.lastRaidMap} background"
+                alt="${getRaidMapName(raid)} background"
                 onerror="this.onerror=null; this.src='media/leaderboard_icons/maps/Default.png';">
         </div>
     `;
@@ -679,8 +681,8 @@ function formatDateTime(timestamp) {
 function createMapSection(raid, raidStatus) {
     return `
         <div class="last-raid-map ${raidStatus.class}-border">
-            <img src="media/leaderboard_icons/maps/${raid.lastRaidMap}.png" 
-                 alt="${raid.lastRaidMap}"
+            <img src="media/leaderboard_icons/maps/${getRaidMapName(raid)}.png" 
+                 alt="${getRaidMapName(raid)}"
                  loading="lazy"
                  onerror="this.onerror=null; this.src='media/leaderboard_icons/maps/Default.png';">
         </div>
@@ -1100,7 +1102,7 @@ function calculateMapStats(raids) {
     const mapStats = {};
 
     raids.forEach(raid => {
-        const map = raid.lastRaidMap || 'Unknown';
+        const map = getRaidMapName(raid);
 
         if (!mapStats[map]) {
             mapStats[map] = {

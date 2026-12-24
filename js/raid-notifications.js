@@ -180,8 +180,8 @@ async function showPlayerNotification(player) {
 function createNotificationElement(player, name, contents) {
     const raidStatus = getRaidStatusNotify(player);
     const notification = document.createElement('div');
-    const safeMapName = escapeHtml(String(player.lastRaidMap || 'Unknown'));
-    const mapFile = String(player.lastRaidMap || '').replace(/[^a-zA-Z0-9 _-]/g, '');
+    const safeMapName = escapeHtml(getRaidMapName(player));
+    const mapFile = getRaidMapName(player).replace(/[^a-zA-Z0-9 _-]/g, '');
     const safeRaidAs = escapeHtml(String(player.lastRaidAs || 'N/A'));
     const expValue = Number(player.lastRaidEXP);
     const safeExp = Number.isFinite(expValue) ? expValue.toLocaleString() : '0';

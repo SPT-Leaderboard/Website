@@ -1155,6 +1155,7 @@ function getMapType(mapName) {
         'lighthouse': 'lighthouse',
         'sandbox': 'reserve',
         'sandbox_high': 'woods',
+        'sandbox_start': 'reserve',
         'interchange': 'factory',
         'tarkovstreets': 'lighthouse',
         'laboratory': 'lighthouse'
@@ -1174,6 +1175,7 @@ function formatMapName(mapName) {
         'lighthouse': 'Light Keeper',
         'sandbox': 'Ground Zero Dominator',
         'sandbox_high': 'Ground Zero Hero',
+        'sandbox_start': 'Ground Zero - Tutorial',
         'interchange': 'Inter-raptor',
         'tarkovstreets': 'Streets Ruler',
         'laboratory': 'Labs Demon'

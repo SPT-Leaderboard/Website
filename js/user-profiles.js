@@ -578,7 +578,7 @@ async function showPublicProfile(container, player) {
                 </div>
 
                 <!-- Item Showcase -->
-                ${player.showcase && Object.keys(player.showcase).length > 0 ? 
+                ${player.showcase && Object.keys(player.showcase).length > 0 ?
             `<div class="player-overview player-showcase">
                             <div class="showcase-mini">
                                 <div class="showcase-mini-header">
@@ -586,9 +586,9 @@ async function showPublicProfile(container, player) {
                                 </div>
                                 <div class="showcase-items-mini">
                                     ${Object.values(player.showcase || {}).filter(item => item?.item_id).map(item => {
-                                        const rarity = String(item.rarity || 'common').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-                                        const iconPath = String(item.icon_path || '').replace(/^\/\.\.\//, '/');
-                                        return `
+                const rarity = String(item.rarity || 'common').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                const iconPath = String(item.icon_path || '').replace(/^\/\.\.\//, '/');
+                return `
                                         <div class="showcase-item-mini" data-rarity="${rarity}" data-item-name="${escapeHtml(item.name)}">
                                             <div class="rarity-badge ${rarity}">
                                                 <span class="rarity-text">${escapeHtml(rarity.toUpperCase())}</span>
@@ -603,7 +603,7 @@ async function showPublicProfile(container, player) {
                                             </div>
                                         </div>
                                     `;
-                                    }).join('')}
+            }).join('')}
                                 </div>
                             </div>
                         </div>`
@@ -959,12 +959,12 @@ async function showPublicProfile(container, player) {
                 <div class="standing-container" id="standing-container">
                     <div class="trader-grid">
                         ${TRADER_DISPLAY.map((trader) => {
-                            const info = player.traderInfo?.[trader.key];
-                            const unlocked = !!info?.unlocked;
-                            const standing = Number(info?.standing ?? 0);
-                            const loyalty = Number.isFinite(standing) ? Number(standing.toFixed(2)) : 0;
-                            const salesSum = Number(info?.salesSum ?? 0);
-                            return `
+                const info = player.traderInfo?.[trader.key];
+                const unlocked = !!info?.unlocked;
+                const standing = Number(info?.standing ?? 0);
+                const loyalty = Number.isFinite(standing) ? Number(standing.toFixed(2)) : 0;
+                const salesSum = Number(info?.salesSum ?? 0);
+                return `
                         <div class="trader-card" data-unlocked="${unlocked}">
                             <div class="trader-image-container">
                                 <img src="media/traders/${trader.image}" alt="${trader.name}" class="trader-image" loading="lazy" decoding="async" />
@@ -974,7 +974,7 @@ async function showPublicProfile(container, player) {
                             <div class="trader-standing">Loyalty: ${loyalty}</div>
                             ${trader.showMoney ? `<div class="trader-standing">Money Traded: ${formatSalesNum(Number.isFinite(salesSum) ? salesSum : 0)}</div>` : ''}
                         </div>`;
-                        }).join('')}
+            }).join('')}
                     </div>
                 </div>
             </div>
@@ -1285,7 +1285,7 @@ function handleCountSelect(event) {
     });
 
     const count = button.dataset.count;
-    const raids = typeof allRaids !== 'undefined' && Array.isArray(allRaids) ? allRaids : [];
+    const raids = typeof allRaids !== 'undefined' && Array.isArray(allRaids) ? [...allRaids].reverse() : [];
 
     if (count === 'all') {
         ProfileState.playerHitDefaultRender = raids.length;
