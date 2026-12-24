@@ -1,5 +1,5 @@
 .streets-bg {
-    background: url(media/rewards/card_background/streets1.png) center;
+    background: url(../media/rewards/card_background/streets1.png) center;
     background-size: cover;
     background-repeat: no-repeat;
 }
@@ -9,7 +9,7 @@
 }
 
 .streets2-bg {
-    background: url(media/rewards/card_background/streets2.png) no-repeat center;
+    background: url(../media/rewards/card_background/streets2.png) no-repeat center;
     background-size: cover;
 }
 
@@ -18,7 +18,7 @@
 }
 
 .streets3-bg {
-    background: url(media/rewards/card_background/streets3.png) no-repeat center;
+    background: url(../media/rewards/card_background/streets3.png) no-repeat center;
     background-size: cover;
 }
 
@@ -27,7 +27,7 @@
 }
 
 .purple-bg {
-    background: url(media/rewards/card_background/purple.png) no-repeat center;
+    background: url(../media/rewards/card_background/purple.png) no-repeat center;
     background-size: cover;
 }
 
@@ -36,7 +36,7 @@
 }
 
 .labs-bg {
-    background: url(media/rewards/card_background/labs.png) no-repeat center;
+    background: url(../media/rewards/card_background/labs.png) no-repeat center;
     background-size: cover;
 }
 
@@ -45,7 +45,7 @@
 }
 
 .waves-bg {
-    background: url(media/rewards/card_background/waves.gif) no-repeat center;
+    background: url(../media/rewards/card_background/waves.gif) no-repeat center;
     background-size: cover;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .sunset-bg {
-    background: url(media/rewards/card_background/sunset.gif) no-repeat center;
+    background: url(../media/rewards/card_background/sunset.gif) no-repeat center;
     background-size: cover;
 }
 
@@ -63,7 +63,7 @@
 }
 
 .grenades-bg {
-    background: url(media/rewards/card_background/grenades.gif) no-repeat center;
+    background: url(../media/rewards/card_background/grenades.gif) no-repeat center;
     background-size: cover;
 }
 
@@ -72,7 +72,7 @@
 }
 
 .labs-bg {
-    background: url(media/rewards/card_background/labs.png) no-repeat center;
+    background: url(../media/rewards/card_background/labs.png) no-repeat center;
     background-size: cover;
 }
 
@@ -82,63 +82,63 @@
 
 /* Hardcore Only */
 .hardcore-bg {
-    background: url(media/rewards/card_background/hardcore.png) no-repeat center;
+    background: url(../media/rewards/card_background/hardcore.png) no-repeat center;
     background-size: cover;
 }
 
 /* Main backgrounds */
 .boreas-background {
-    background: url(media/rewards/main_background/boreas.png) no-repeat center;
+    background: url(../media/rewards/main_background/boreas.png) no-repeat center;
     background-size: cover;
 }
 
 .gz-background {
-    background: url(media/rewards/main_background/gz.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/gz.jpg) no-repeat center;
     background-size: cover;
 }
 
 .tarkovbrothers-background {
-    background: url(media/rewards/main_background/tarkovbrothers.png) no-repeat center;
+    background: url(../media/rewards/main_background/tarkovbrothers.png) no-repeat center;
     background-size: cover;
 }
 
 .usec-background {
-    background: url(media/rewards/main_background/Usec.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/Usec.jpg) no-repeat center;
     background-size: cover;
 }
 
 .usec-background {
-    background: url(media/rewards/main_background/Usec.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/Usec.jpg) no-repeat center;
     background-size: cover;
 }
 
 .usec-background {
-    background: url(media/rewards/main_background/Usec.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/Usec.jpg) no-repeat center;
     background-size: cover;
 }
 
 .bear-background {
-    background: url(media/rewards/main_background/Bear.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/Bear.jpg) no-repeat center;
     background-size: cover;
 }
 
 .labs-background {
-    background: url(media/rewards/main_background/labs.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/labs.jpg) no-repeat center;
     background-size: cover;
 }
 
 .goons-background {
-    background: url(media/rewards/main_background/Goons.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/Goons.jpg) no-repeat center;
     background-size: cover;
 }
 
 .raider-background {
-    background: url(media/rewards/main_background/raider.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/raider.jpg) no-repeat center;
     background-size: cover;
 }
 
 .lighthouse-background {
-    background: url(media/rewards/main_background/Lighthouse.jpg) no-repeat center;
+    background: url(../media/rewards/main_background/Lighthouse.jpg) no-repeat center;
     background-size: cover;
 }
 
@@ -161,17 +161,17 @@
 
 /* Prestige Only backgrounds for behind card profile */
 .prestige-killa {
-    background: url(media/rewards/prestige_only/killa.webp) no-repeat center;
+    background: url(../media/rewards/prestige_only/killa.webp) no-repeat center;
     background-size: cover;
 }
 
 .prestige-tagilla {
-    background: url(media/rewards/prestige_only/tagilla.png) no-repeat center;
+    background: url(../media/rewards/prestige_only/tagilla.png) no-repeat center;
     background-size: cover;
 }
 
 .prestige-both {
-    background: url(media/rewards/prestige_only/both.png) no-repeat center;
+    background: url(../media/rewards/prestige_only/both.png) no-repeat center;
     background-size: cover;
 }
 
@@ -860,25 +860,25 @@
 
 /* Profile Decals */
 .scratches {
-    background-image: url(media/rewards/profile_decals_mastery/scratches.png);
+    background-image: url(../media/rewards/profile_decals_mastery/scratches.png);
     background-position: center;
     background-size: cover;
 }
 
 .cult-circle {
-    background-image: url(media/rewards/profile_decals_mastery/cultist_point.png);
+    background-image: url(../media/rewards/profile_decals_mastery/cultist_point.png);
     background-position: center;
     background-size: cover;
 }
 
 .cult-signs {
-    background-image: url(media/rewards/profile_decals_mastery/cultist_point1.png);
+    background-image: url(../media/rewards/profile_decals_mastery/cultist_point1.png);
     background-position: center;
     background-size: cover;
 }
 
 .cult-signs2 {
-    background-image: url(media/rewards/profile_decals_mastery/cultist_point_moresigns.png);
+    background-image: url(../media/rewards/profile_decals_mastery/cultist_point_moresigns.png);
     background-position: center;
     background-size: cover;
 }
